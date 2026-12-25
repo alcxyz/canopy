@@ -280,7 +280,7 @@ func TestChildTasksPreferViewCopy(t *testing.T) {
 	m := newTestModel()
 	m.myTasks = []model.Task{{ID: "2", ParentID: "1", State: model.StateInProgress}}
 	m.viewTasks = []model.Task{{ID: "2", ParentID: "1", State: model.StateDone}}
-	if got := m.childTasks("1"); len(got) != 1 || got[0].State != model.StateDone {
+	if got := m.childTasks(model.Task{ID: "1"}); len(got) != 1 || got[0].State != model.StateDone {
 		t.Errorf("children = %+v", got)
 	}
 }

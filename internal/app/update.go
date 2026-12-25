@@ -3,10 +3,12 @@ package app
 import (
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/alcxyz/canopy/internal/config"
 	"github.com/alcxyz/canopy/internal/model"
 	"github.com/alcxyz/canopy/internal/platform"
 )
@@ -584,7 +586,7 @@ func (m Model) levelTasks(depth int) []model.Task {
 	if depth <= 0 {
 		return m.tabTasks()
 	}
-	return m.childTasks(m.navStack[depth-1].ID)
+	return m.childTasks(m.navStack[depth-1])
 }
 
 // currentTasks returns the filtered tasks at the current navigation level.
@@ -592,16 +594,40 @@ func (m Model) currentTasks() []model.Task {
 	return m.filteredTasks(m.levelTasks(len(m.navStack)))
 }
 
-// childTasks returns all loaded tasks whose ParentID matches the given ID,
+// taskKey identifies a work item across profiles. IDs are only unique within
+// one tracker, so two organizations can both have a task 42.
+type taskKey struct {
+	tracker string
+	id      string
+}
+
+// keyFor returns the key of the work item id as seen from the named profile.
+// Azure DevOps numbers work items per organization, so profiles for different
+// projects in one organization share keys and links between them resolve. Any
+// other profile is its own tracker.
+func (m Model) keyFor(profile, id string) taskKey {
+	for _, p := range m.cfg.Profiles {
+		if p.Name == profile && p.Backend == config.BackendAzureBoards {
+			return taskKey{tracker: "azure-boards/" + strings.ToLower(p.Org), id: id}
+		}
+	}
+	return taskKey{tracker: "profile/" + profile, id: id}
+}
+
+// childTasks returns all loaded tasks whose parent is the given task,
 // deduplicated across the task lists. View results come first because an
 // open view is usually fresher than the task tabs.
-func (m Model) childTasks(parentID string) []model.Task {
-	seen := make(map[string]bool)
+func (m Model) childTasks(parent model.Task) []model.Task {
+	parentKey := m.keyFor(parent.Profile, parent.ID)
+	seen := make(map[taskKey]bool)
 	var children []model.Task
 	for _, list := range [][]model.Task{m.viewTasks, m.myTasks, m.teamTasks, m.doneTasks} {
 		for _, t := range list {
-			if t.ParentID == parentID && !seen[t.ID] {
-				seen[t.ID] = true
+			if t.ParentID != parent.ID || m.keyFor(t.Profile, t.ParentID) != parentKey {
+				continue
+			}
+			if key := m.keyFor(t.Profile, t.ID); !seen[key] {
+				seen[key] = true
 				children = append(children, t)
 			}
 		}
@@ -620,7 +646,7 @@ func (m *Model) navigateSibling(delta int) {
 	current := m.navStack[depth-1]
 
 	for i, t := range siblings {
-		if t.ID != current.ID {
+		if t.ID != current.ID || t.Profile != current.Profile {
 			continue
 		}
 		if next := i + delta; next >= 0 && next < len(siblings) {

@@ -1,7 +1,7 @@
 # ADR-004: Task drill-down navigation
 
 **Status:** Accepted
-**Date:** 2026-04-23
+**Date:** 2026-04-23, updated 2026-12-25 (which IDs count as the same task, per [#26](https://github.com/alcxyz/canopy/issues/26))
 **Applies to:** `internal/app/update.go`, `internal/app/view.go`, `internal/app/model.go`
 
 ## Context
@@ -15,6 +15,8 @@ The sibling project grove has a proven drill-down navigation pattern: Enter navi
 Add a navigation stack (`navStack []model.Task`) that tracks the chain of parent tasks the user has drilled into:
 
 **Enter** pushes the selected task onto the stack. The view then shows only tasks whose `ParentID` matches that task's `ID`, searching across all loaded task lists (myTasks, teamTasks, doneTasks) with deduplication. A breadcrumb trail renders above the task list showing the full path (e.g. `My Tasks > Epic Title > Story Title`).
+
+IDs are only compared within one tracker, because separate organizations can use the same ID. Azure Boards profiles in the same organization count as one tracker, so parent links across its projects still work; every other profile is its own tracker.
 
 **Esc** pops the stack (after clearing any active filters first). **Backspace** always pops immediately without the filter-clearing precedence.
 
