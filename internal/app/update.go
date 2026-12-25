@@ -646,16 +646,29 @@ func (m *Model) navigateSibling(delta int) {
 		return
 	}
 	siblings := m.filteredTasks(m.levelTasks(depth - 1))
-	current := m.navStack[depth-1]
+	i := m.siblingIndex(siblings, m.navStack[depth-1])
+	if next := i + delta; i >= 0 && next >= 0 && next < len(siblings) {
+		m.navStack[depth-1] = siblings[next]
+		m.cursor = 0
+	}
+}
 
+// siblingIndex returns the position of current in siblings, or -1. A task can
+// be loaded by several profiles, so its own profile's copy is preferred; after
+// a refresh only another profile's copy may be left.
+func (m Model) siblingIndex(siblings []model.Task, current model.Task) int {
+	fallback := -1
+	key := m.keyFor(current.Profile, current.ID)
 	for i, t := range siblings {
-		if t.ID != current.ID || t.Profile != current.Profile {
+		if t.ID != current.ID {
 			continue
 		}
-		if next := i + delta; next >= 0 && next < len(siblings) {
-			m.navStack[depth-1] = siblings[next]
-			m.cursor = 0
+		if t.Profile == current.Profile {
+			return i
 		}
-		return
+		if fallback < 0 && m.keyFor(t.Profile, t.ID) == key {
+			fallback = i
+		}
 	}
+	return fallback
 }

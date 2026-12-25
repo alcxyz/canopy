@@ -73,3 +73,27 @@ func TestSiblingNavigationSeparatesOrganizations(t *testing.T) {
 		t.Errorf("previous sibling = %q, want A five", got)
 	}
 }
+
+func TestSiblingNavigationWithSharedTasks(t *testing.T) {
+	m := twoOrgModel()
+	m.activeTab = tabTeam
+	// A and C both loaded task 1; B's task 1 is unrelated.
+	m.teamTasks = []model.Task{
+		{ID: "1", Title: "B one", Profile: "B"},
+		{ID: "1", Title: "A one", Profile: "A"},
+		{ID: "1", Title: "C one", Profile: "C"},
+		{ID: "2", Title: "C two", Profile: "C"},
+	}
+	m, _ = press(t, m, "G", "k", "enter", "]")
+	if got := m.navStack[0].Title; got != "C two" {
+		t.Errorf("next sibling of C's copy = %q, want C two", got)
+	}
+
+	// After a refresh only A's copy is left.
+	m.navStack = []model.Task{{ID: "1", Title: "C one", Profile: "C"}}
+	m.teamTasks = append(m.teamTasks[:2:2], m.teamTasks[3])
+	m, _ = press(t, m, "]")
+	if got := m.navStack[0].Title; got != "C two" {
+		t.Errorf("next sibling after losing C's copy = %q, want C two", got)
+	}
+}

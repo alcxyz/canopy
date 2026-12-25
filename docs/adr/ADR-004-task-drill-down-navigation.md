@@ -20,7 +20,7 @@ IDs are only compared within one tracker, because separate organizations can use
 
 **Esc** pops the stack (after clearing any active filters first). **Backspace** always pops immediately without the filter-clearing precedence.
 
-**`[` / `]`** replace the top of the stack with the previous/next sibling task. Siblings are computed from the grandparent level (or the tab's root list for depth-1 navigation). This works in both the main view and the detail overlay.
+**`[` / `]`** replace the top of the stack with the previous/next sibling task. Siblings are computed from the grandparent level (or the tab's root list for depth-1 navigation). This works in both the main view and the detail overlay. When several profiles loaded the same task, the copy from the current task's profile marks the position, and another profile's copy is used only if that one is gone.
 
 **`i`** opens the detail overlay (previously bound to Enter). Inside the overlay, `[`/`]` move between tasks and `enter` drills into the displayed task.
 
