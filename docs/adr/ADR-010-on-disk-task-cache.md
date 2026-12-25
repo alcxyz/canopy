@@ -22,7 +22,7 @@ This does not guarantee that older data is private. Canopy tries to tighten an e
 
 **Stale data.** Entries have no maximum age. Canopy shows them immediately with a "showing cached data" status and the time they were synced, and starts a refresh. If the refresh fails, the cached tasks stay visible with the error.
 
-**Removal.** Canopy never deletes the cache. To remove it, quit every running canopy first, then delete the directory. That costs the instant start and the remembered tab. A canopy that is still running does not recreate the directory and cannot save again until it is restarted.
+**Removal.** Canopy never deletes the cache. To remove it, quit every running canopy first, then delete the directory. That costs the instant start and the remembered tab. A canopy that is still running does not recreate the directory itself, but once another canopy has recreated it, a later save can write old tasks back.
 
 ## Alternatives Considered
 

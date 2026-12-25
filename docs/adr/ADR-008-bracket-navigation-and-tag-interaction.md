@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-04-29, updated 2026-12-25 (implementation status, per [#26](https://github.com/alcxyz/canopy/issues/26#issuecomment-6304813097))
-**Implementation:** Pending. As of 2026-12-25 only the existing sibling navigation with `[` and `]` inside a drill-down works. Block jumping, its highlighting and the `{}` and `()` keys do not exist.
+**Implementation:** Pending. As of 2026-12-25 `[` and `]` only move between siblings inside a drill-down and between tasks in the detail overlay. Block jumping, its highlighting and the `{}` and `()` keys do not exist.
 **Applies to:** `internal/app/update.go`, `internal/app/filter.go`, `internal/app/view.go`
 
 ## Context
