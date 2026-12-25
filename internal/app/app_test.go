@@ -242,7 +242,7 @@ func TestCreateFormUsesParentProfile(t *testing.T) {
 	m.navStack = []model.Task{{ID: "7", Profile: "B", Type: model.TypeFeature}}
 
 	m.openCreateForm()
-	if !m.showForm || m.form.creator != backend.TaskCreator(b) {
+	if !m.showForm || m.form.destinations[m.form.destIdx].creator != backend.TaskCreator(b) {
 		t.Fatal("form should create in the parent's profile")
 	}
 	if m.form.values[formFieldAssignee] != "bob" || formTypes[m.form.typeIdx] != model.TypeUserStory {

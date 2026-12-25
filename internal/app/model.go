@@ -90,7 +90,7 @@ type Model struct {
 	detailRow  int // the task's row when it was last shown
 	showForm   bool
 	form       createForm
-	formSeq    int // incremented each time the form opens
+	formSeq    int // incremented when the form opens or its profile changes
 
 	// Cache
 	cache       *cache.Store

@@ -23,7 +23,8 @@ var formTypes = []model.TaskType{
 }
 
 const (
-	formFieldType = iota
+	formFieldProfile = iota
+	formFieldType
 	formFieldTitle
 	formFieldDesc
 	formFieldTags
@@ -41,6 +42,7 @@ var formFieldSpecs = [formFieldCount]struct {
 	multiline bool // enter inserts a newline instead of moving on
 	date      bool // must be empty or YYYY-MM-DD
 }{
+	formFieldProfile:        {label: "Profile"},
 	formFieldType:           {label: "Type"},
 	formFieldTitle:          {label: "Title"},
 	formFieldDesc:           {label: "Description", multiline: true},
@@ -52,6 +54,13 @@ var formFieldSpecs = [formFieldCount]struct {
 	formFieldAssignee:       {label: "Assignee"},
 }
 
+// destination is a profile that work items can be created in.
+type destination struct {
+	creator backend.TaskCreator
+	profile string
+	label   string // profile name with its organization and project
+}
+
 // createForm holds the state of the create-work-item overlay.
 type createForm struct {
 	field      int
@@ -60,8 +69,9 @@ type createForm struct {
 	err        string
 	submitting bool
 
-	creator backend.TaskCreator // backend the item is created in
-	parent  *model.Task         // parent work item, when created from a drill-down
+	destinations []destination
+	destIdx      int         // index into destinations, or -1 until one is chosen
+	parent       *model.Task // parent work item, when created from a drill-down
 }
 
 // dropLastRune removes the final rune, keeping multi-byte characters intact.
@@ -99,6 +109,16 @@ func (m Model) handleFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	}
 
+	if f.field == formFieldProfile {
+		n := len(f.destinations)
+		switch key {
+		case "left", "h":
+			return m, m.setDestination((max(f.destIdx, 0) - 1 + n) % n)
+		case "right", "l":
+			return m, m.setDestination((f.destIdx + 1) % n)
+		}
+		return m, nil
+	}
 	if f.field == formFieldType {
 		switch key {
 		case "left", "h":
@@ -127,6 +147,9 @@ func (m Model) handleFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 
 // validate returns a message describing the first invalid field, or "".
 func (f createForm) validate() string {
+	if f.destIdx < 0 {
+		return "choose a profile with left/right"
+	}
 	if strings.TrimSpace(f.values[formFieldTitle]) == "" {
 		return "title is required"
 	}
@@ -142,7 +165,9 @@ func (f createForm) validate() string {
 }
 
 // openCreateForm opens the create overlay. Items created while drilled into
-// a task become its children and are created in that task's profile.
+// a task become its children and are created in that task's profile. Otherwise
+// the profile has to be chosen when there are several, because a silent default
+// could send the text to the wrong organization.
 func (m *Model) openCreateForm() tea.Cmd {
 	var parent *model.Task
 	if n := len(m.navStack); n > 0 {
@@ -150,8 +175,8 @@ func (m *Model) openCreateForm() tea.Cmd {
 		parent = &p
 	}
 
-	creator, profile := m.creatorFor(parent)
-	if creator == nil {
+	destinations := m.destinationsFor(parent)
+	if len(destinations) == 0 {
 		if parent != nil {
 			m.statusMsg = fmt.Sprintf("profile %q cannot create work items", parent.Profile)
 		} else {
@@ -161,28 +186,64 @@ func (m *Model) openCreateForm() tea.Cmd {
 	}
 
 	m.form = createForm{
-		field:   formFieldTitle,
-		typeIdx: defaultFormTypeIndex(parent),
-		creator: creator,
-		parent:  parent,
+		field:        formFieldProfile,
+		typeIdx:      defaultFormTypeIndex(parent),
+		destinations: destinations,
+		destIdx:      -1,
+		parent:       parent,
 	}
-	m.form.values[formFieldAssignee] = m.defaultAssignee(profile)
 	m.showForm = true
-	m.formSeq++
-	return resolveIteration(creator, m.formSeq)
+	m.formSeq++ // ignore sprint lookups of an earlier form
+	if len(destinations) > 1 {
+		return nil
+	}
+	m.form.field = formFieldTitle
+	return m.setDestination(0)
 }
 
-// creatorFor returns the backend that should create a child of parent (or a
-// top-level item when parent is nil) and its profile name.
-func (m Model) creatorFor(parent *model.Task) (backend.TaskCreator, string) {
+// setDestination selects the profile to create in and fills in its default
+// assignee and current sprint. Values entered for a previously selected profile
+// are dropped, since people and sprints differ between projects.
+func (m *Model) setDestination(idx int) tea.Cmd {
+	f := &m.form
+	if idx == f.destIdx {
+		return nil
+	}
+	if f.destIdx >= 0 {
+		f.values[formFieldAssignee] = ""
+		f.values[formFieldIteration] = ""
+	}
+	f.destIdx = idx
+	dest := f.destinations[idx]
+	if f.values[formFieldAssignee] == "" {
+		f.values[formFieldAssignee] = m.defaultAssignee(dest.profile)
+	}
+	m.formSeq++
+	return resolveIteration(dest.creator, m.formSeq)
+}
+
+// destinationsFor returns the profiles that can create a child of parent, or a
+// top-level item when parent is nil.
+func (m Model) destinationsFor(parent *model.Task) []destination {
+	var out []destination
 	for _, b := range m.backends {
 		creator, ok := b.(backend.TaskCreator)
 		if !ok || (parent != nil && b.Name() != parent.Profile) {
 			continue
 		}
-		return creator, b.Name()
+		out = append(out, destination{creator: creator, profile: b.Name(), label: m.profileLabel(b.Name())})
 	}
-	return nil, ""
+	return out
+}
+
+// profileLabel names a profile together with where its work items live.
+func (m Model) profileLabel(profile string) string {
+	for _, p := range m.cfg.Profiles {
+		if p.Name == profile && p.Org != "" {
+			return fmt.Sprintf("%s (%s/%s)", p.Name, p.Org, p.Project)
+		}
+	}
+	return profile
 }
 
 // defaultAssignee returns the first team member of the named profile.
@@ -217,7 +278,7 @@ func defaultFormTypeIndex(parent *model.Task) int {
 func (m Model) renderForm() string {
 	f := m.form
 	w := min(72, m.width-4)
-	fieldW := w - 20 // label takes ~18 chars + padding
+	fieldW := w - 22 // padding 4, label 17, cursor 1; longer rows would wrap
 
 	var b strings.Builder
 	b.WriteString(ui.TitleStyle.Render("  Create work item") + "\n\n")
@@ -232,6 +293,8 @@ func (m Model) renderForm() string {
 
 		var value string
 		switch {
+		case i == formFieldProfile:
+			value = f.profileValue(fieldW)
 		case i == formFieldType:
 			value = string(formTypes[f.typeIdx])
 			if f.field == i {
@@ -253,7 +316,10 @@ func (m Model) renderForm() string {
 	b.WriteString(f.row("Parent", parentLabel, false))
 
 	if f.err != "" {
-		b.WriteString("\n" + ui.OverdueStyle.Render("  "+oneLine(f.err)))
+		// Keep the rest of the form on screen: it takes 23 rows without the error.
+		lines := strings.Split(lipgloss.NewStyle().Width(max(1, w-4)).Render("  "+oneLine(f.err)), "\n")
+		lines = lines[:min(len(lines), max(1, m.height-23))]
+		b.WriteString("\n" + ui.OverdueStyle.Render(strings.Join(lines, "\n")))
 	}
 	if f.submitting {
 		b.WriteString("\n" + ui.StatusStyle.Render("  submitting..."))
@@ -264,6 +330,21 @@ func (m Model) renderForm() string {
 
 	box := ui.BorderStyle.Width(w).Render(b.String())
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+}
+
+// profileValue renders the selected destination, or a prompt to choose one.
+func (f createForm) profileValue(width int) string {
+	value := "choose one"
+	if f.destIdx >= 0 {
+		value = truncate(f.destinations[f.destIdx].label, max(1, width-3))
+	}
+	switch {
+	case f.field == formFieldProfile && len(f.destinations) > 1:
+		return "< " + value + " >"
+	case f.destIdx < 0:
+		return ui.OverdueStyle.Render(value)
+	}
+	return value
 }
 
 func (f createForm) row(label, value string, focused bool) string {

@@ -15,12 +15,12 @@ A terminal UI for tech leads to track tasks in Azure Boards, with GitHub Issues,
 ## Features
 
 - **Multi-backend design**: Azure Boards today; GitHub Issues, Jira, and Linear backends are stubbed
-- **Multi-profile**: define profiles per project/org and switch between them
+- **Multi-profile**: define profiles per project/org and see their tasks together
 - **Views**: config-driven filter presets for meetings — weekly standup, sprint review, or custom views; open one to see its tasks
 - **My Tasks / Team / Done**: see your own work, your team's work, and completed items
 - **Task drill-down**: navigate into tasks to see subtasks, with breadcrumb trail and sibling navigation
 - **Detail overlay**: inline task detail view with dates, tags, state, and URL
-- **Create work items**: inline form for creating tasks, features, bugs, and user stories with full field support
+- **Create work items**: inline form for creating tasks, features, bugs, and user stories with full field support; with several profiles, you choose which one to create in
 - **Cycle filters**: quickly narrow by date, assignee, type, or tag; date filters load older history when needed (start/target dates filter the loaded tasks; each query keeps the 1000 most recently changed items, so older ranges on busy projects may be incomplete, which the status bar notes)
 - **Caching**: responses cached to disk for instant startup; tab state persisted across sessions
 - **Update notifications**: footer shows when a newer release is available
@@ -98,7 +98,7 @@ refresh_secs: 300
 
 ### Authentication
 
-**Azure Boards** authenticates through the [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/): install `az` and run `az login` before starting canopy. canopy requests a short-lived Azure DevOps token from `az` and keeps it in memory only; no personal access token is stored. For non-interactive use, log in with `az login --service-principal`.
+**Azure Boards** authenticates through the [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/): install `az` and run `az login` before starting canopy. canopy requests a short-lived Azure DevOps token from `az` and keeps it in memory only; no personal access token is stored. For non-interactive use, sign `az` in with a [service principal](https://learn.microsoft.com/en-us/cli/azure/authenticate-azure-cli-service-principal) first.
 
 Optional: set `azure_team` on the profile if your Azure DevOps team name differs from the default `"{project} Team"`.
 

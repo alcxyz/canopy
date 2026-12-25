@@ -15,7 +15,7 @@ func TestTaskRenderingPlainText(t *testing.T) {
 	m.navStack = []model.Task{task}
 	m.filterQuery, m.statusMsg, m.notice = dirty, dirty, dirty
 	m.filtering = true
-	m.form = createForm{parent: &task}
+	m.form = createForm{destIdx: -1, parent: &task}
 	m.form.values[formFieldTitle] = dirty
 	for name, got := range map[string]string{"list": m.renderTaskList([]model.Task{task}), "header": m.renderHeader(), "footer": m.renderFooter(), "form": m.renderForm()} {
 		t.Run(name, func(t *testing.T) {

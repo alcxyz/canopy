@@ -280,7 +280,7 @@ func checkLatestVersion(version string) tea.Cmd {
 
 // ── Work item creation ──────────────────────────────────────────────────
 
-// createTask submits the form to the backend it was opened for.
+// createTask submits the form to the selected profile's backend.
 func createTask(f createForm) tea.Cmd {
 	params := backend.CreateTaskParams{
 		Type:               formTypes[f.typeIdx],
@@ -296,7 +296,7 @@ func createTask(f createForm) tea.Cmd {
 	if f.parent != nil {
 		params.ParentID = f.parent.ID
 	}
-	creator := f.creator
+	creator := f.destinations[f.destIdx].creator
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

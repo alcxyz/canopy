@@ -79,7 +79,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case iterationResolvedMsg:
 		switch {
 		case msg.formSeq != m.formSeq || !m.showForm:
-			// The lookup belongs to a form that has since closed.
+			// The lookup belongs to a form that has since closed, or to a
+			// profile that is no longer selected.
 		case msg.err != nil:
 			log.Printf("resolving current iteration: %v", msg.err)
 		case m.form.values[formFieldIteration] == "":
@@ -438,8 +439,12 @@ func (m Model) handleFilterKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	case "esc":
 		m.filtering = false
 		m.filterQuery = ""
+		m.cursor = 0
+		return m, m.syncScope() // this may have been the last filter
 	case "enter":
 		m.filtering = false
+		m.cursor = 0
+		return m, m.syncScope() // the search may have been emptied
 	case "backspace":
 		m.filterQuery = dropLastRune(m.filterQuery)
 	default:
