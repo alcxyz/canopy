@@ -275,7 +275,9 @@ func (f createForm) row(label, value string, focused bool) string {
 }
 
 // textInput renders the last line of a field's value, scrolled to fit width.
+// At least one character is shown, however narrow the terminal is.
 func (f createForm) textInput(field, width int) string {
+	width = max(1, width)
 	text := ui.PlainText(f.values[field])
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
 		text = text[i+1:]
