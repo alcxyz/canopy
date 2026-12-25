@@ -49,6 +49,9 @@ jobs:
       - name: Test
         run: go test -race ./...
 
+      - name: Test release planning
+        run: .github/scripts/plan-release_test.sh
+
   release:
     name: Release
     needs: check
@@ -140,23 +143,15 @@ jobs:
         env:
           AUR_KEY_CONTENT: ${{ secrets.AUR_KEY }}
 
-      - name: Auto-tag release
-        id: tag
-        run: |
-          VERSION="v$(cat VERSION)"
-          if git tag -l "$VERSION" | grep -q . || git ls-remote --tags origin "$VERSION" | grep -q .; then
-            echo "Tag $VERSION already exists, skipping."
-            echo "created=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Creating tag $VERSION"
-            git tag "$VERSION"
-            git push origin "$VERSION"
-            echo "created=true" >> "$GITHUB_OUTPUT"
-            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Plan release
+        id: plan
+        # Tags a new version, and resumes a tagged version whose release was never published.
+        run: .github/scripts/plan-release.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Run GoReleaser
-        if: steps.tag.outputs.created == 'true'
+        if: steps.plan.outputs.publish == 'true'
         uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"

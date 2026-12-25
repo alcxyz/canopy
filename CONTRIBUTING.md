@@ -79,6 +79,15 @@ To cut a release:
 
 This builds binaries for linux/darwin x amd64/arm64, creates a GitHub release with changelog, updates the cask in the [Homebrew tap](https://github.com/alcxyz/homebrew-tap), and publishes to the [AUR](https://aur.archlinux.org/packages/canopy-bin) (`canopy-bin`).
 
+If the Publish job fails, rerun the failed jobs of that workflow run:
+
+- If the release was not published yet, the rerun removes its unfinished draft
+  and publishes the existing tag again. The tag is not moved.
+- If the release is already published, its files are never replaced. The rerun
+  fails if the Homebrew cask or AUR package is still at an older version;
+  update that package by hand, using the release's checksums.
+- Once a newer version is tagged, the older one is no longer published.
+
 ### Version numbering
 
 Follow [semver](https://semver.org/):
