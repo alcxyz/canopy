@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/alcxyz/canopy/internal/backend"
 	"github.com/alcxyz/canopy/internal/config"
@@ -125,24 +126,75 @@ func TestEndingSearchRestoresHistoryWindow(t *testing.T) {
 	}
 }
 
+// visible returns what a terminal shows of the view: Bubble Tea drops lines
+// from the top when there are too many. Borders and spacing are removed, so
+// wrapped text can be searched.
+func visible(m Model) string {
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	lines = lines[max(0, len(lines)-m.height):]
+	return strings.NewReplacer("│", "", " ", "").Replace(strings.Join(lines, ""))
+}
+
+func TestDestinationIsShownInFullOrNotSubmitted(t *testing.T) {
+	long := strings.Repeat("Consulting-", 8)
+	m := newTestModel(&fakeBackend{name: long + "East"}, &fakeBackend{name: long + "West"})
+	m.cfg.Profiles = []config.Profile{
+		{Name: long + "East", Org: "acme", Project: "web"},
+		{Name: long + "West", Org: "other", Project: "web"},
+	}
+	m.openCreateForm()
+	m, _ = press(t, m, "l")
+	m.form.values[formFieldTitle] = "secret"
+
+	submitted, refused := 0, 0
+	for width := 1; width <= 90; width += 4 {
+		for height := 1; height <= 26; height++ {
+			for dest, want := range []string{long + "East(acme/web)", long + "West(other/web)"} {
+				m.width, m.height = width, height
+				m.form.destIdx = dest
+				m.form.err = ""
+				next, cmd := submit(m)
+				if cmd == nil {
+					refused++
+					if next.form.err == "" || next.form.submitting {
+						t.Fatalf("%dx%d: refused without a reason", width, height)
+					}
+					continue
+				}
+				submitted++
+				if !strings.Contains(visible(m), want) {
+					t.Fatalf("%dx%d: submitted without showing %q:\n%s", width, height, want, m.View())
+				}
+			}
+		}
+	}
+	if submitted == 0 || refused == 0 {
+		t.Errorf("submitted %d, refused %d; want some of both", submitted, refused)
+	}
+}
+
 func TestCreateFormFitsSmallTerminal(t *testing.T) {
 	m := destinationModel(&fakeBackend{name: "A"}, &fakeBackend{name: "B"})
-	m.cfg.Profiles[0].Project = strings.Repeat("p", 80)
 	m.width, m.height = 80, 24
 	m.openCreateForm()
 	m, _ = press(t, m, "l")
 	for i := range m.form.values {
 		m.form.values[i] = strings.Repeat("x", 100)
 	}
-	m.form.err = strings.Repeat("long error ", 30)
-	for field := range formFieldCount {
-		m.form.field = field
-		view := m.View()
-		if n := strings.Count(view, "\n") + 1; n > m.height {
-			t.Errorf("field %d: form has %d lines for height %d", field, n, m.height)
+	for _, err := range []string{"", strings.Repeat("long error ", 30)} {
+		m.form.err = err
+		for field := range formFieldCount {
+			m.form.field = field
+			view := m.View()
+			if n := strings.Count(view, "\n") + 1; n > m.height {
+				t.Errorf("field %d: form has %d lines for height %d", field, n, m.height)
+			}
+			if !strings.Contains(view, "A (acme/web)") || !strings.Contains(view, err[:min(len(err), 10)]) {
+				t.Errorf("field %d: profile or error is missing", field)
+			}
 		}
-		if !strings.Contains(view, "A (acme/") || !strings.Contains(view, "long error") {
-			t.Errorf("field %d: profile or error is missing", field)
-		}
+	}
+	if !m.destinationFits() {
+		t.Error("80x24 should be large enough to submit")
 	}
 }

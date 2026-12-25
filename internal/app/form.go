@@ -23,8 +23,7 @@ var formTypes = []model.TaskType{
 }
 
 const (
-	formFieldProfile = iota
-	formFieldType
+	formFieldType = iota
 	formFieldTitle
 	formFieldDesc
 	formFieldTags
@@ -33,7 +32,8 @@ const (
 	formFieldAcceptCriteria
 	formFieldIteration
 	formFieldAssignee
-	formFieldCount // sentinel
+	formFieldProfile // last, so that it stays visible; see formFooter
+	formFieldCount   // sentinel
 )
 
 // formFieldSpecs describes how each form field is labelled and edited.
@@ -42,7 +42,6 @@ var formFieldSpecs = [formFieldCount]struct {
 	multiline bool // enter inserts a newline instead of moving on
 	date      bool // must be empty or YYYY-MM-DD
 }{
-	formFieldProfile:        {label: "Profile"},
 	formFieldType:           {label: "Type"},
 	formFieldTitle:          {label: "Title"},
 	formFieldDesc:           {label: "Description", multiline: true},
@@ -52,6 +51,7 @@ var formFieldSpecs = [formFieldCount]struct {
 	formFieldAcceptCriteria: {label: "Criteria", multiline: true},
 	formFieldIteration:      {label: "Sprint"},
 	formFieldAssignee:       {label: "Assignee"},
+	formFieldProfile:        {label: "Profile"},
 }
 
 // destination is a profile that work items can be created in.
@@ -99,6 +99,10 @@ func (m Model) handleFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		f.err = ""
+		if !m.destinationFits() {
+			f.err = "enlarge the terminal to see the profile"
+			return m, nil
+		}
 		f.submitting = true
 		return m, createTask(*f)
 	case "tab":
@@ -277,13 +281,13 @@ func defaultFormTypeIndex(parent *model.Task) int {
 
 func (m Model) renderForm() string {
 	f := m.form
-	w := min(72, m.width-4)
+	w := m.formWidth()
 	fieldW := w - 22 // padding 4, label 17, cursor 1; longer rows would wrap
 
 	var b strings.Builder
 	b.WriteString(ui.TitleStyle.Render("  Create work item") + "\n\n")
 
-	for i, spec := range formFieldSpecs {
+	for i, spec := range formFieldSpecs[:formFieldProfile] {
 		switch i {
 		case formFieldTags:
 			b.WriteString("\n" + ui.DimStyle.Render("  -- Delivery plan --") + "\n")
@@ -293,8 +297,6 @@ func (m Model) renderForm() string {
 
 		var value string
 		switch {
-		case i == formFieldProfile:
-			value = f.profileValue(fieldW)
 		case i == formFieldType:
 			value = string(formTypes[f.typeIdx])
 			if f.field == i {
@@ -314,6 +316,25 @@ func (m Model) renderForm() string {
 		parentLabel = ui.DimStyle.Render(fmt.Sprintf("#%s %s", oneLine(f.parent.ID), truncate(f.parent.Title, 40)))
 	}
 	b.WriteString(f.row("Parent", parentLabel, false))
+	b.WriteString(m.formFooter())
+
+	box := ui.BorderStyle.Width(w).Render(b.String())
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+}
+
+func (m Model) formWidth() int {
+	return min(72, m.width-4)
+}
+
+// formFooter renders the destination and everything below it. Bubble Tea drops
+// lines from the top of a view that is too tall, so the footer stays visible.
+// The destination is wrapped rather than shortened, because a shortened one can
+// look the same for two organizations.
+func (m Model) formFooter() string {
+	f := m.form
+	w := m.formWidth()
+	var b strings.Builder
+	b.WriteString(f.row("Profile", f.profileValue(), f.field == formFieldProfile))
 
 	if f.err != "" {
 		// Keep the rest of the form on screen: it takes 23 rows without the error.
@@ -327,16 +348,20 @@ func (m Model) renderForm() string {
 
 	b.WriteString("\n\n")
 	b.WriteString(ui.DimStyle.Render("  ctrl+s submit  esc cancel  tab next field"))
+	return b.String()
+}
 
-	box := ui.BorderStyle.Width(w).Render(b.String())
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+// destinationFits reports whether the terminal shows the whole destination.
+func (m Model) destinationFits() bool {
+	w := m.formWidth()
+	return w >= 20 && lipgloss.Height(ui.BorderStyle.Width(w).Render(m.formFooter())) <= m.height
 }
 
 // profileValue renders the selected destination, or a prompt to choose one.
-func (f createForm) profileValue(width int) string {
+func (f createForm) profileValue() string {
 	value := "choose one"
 	if f.destIdx >= 0 {
-		value = truncate(f.destinations[f.destIdx].label, max(1, width-3))
+		value = oneLine(f.destinations[f.destIdx].label)
 	}
 	switch {
 	case f.field == formFieldProfile && len(f.destinations) > 1:
