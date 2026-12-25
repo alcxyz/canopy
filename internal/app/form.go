@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/alcxyz/canopy/internal/backend"
 	"github.com/alcxyz/canopy/internal/model"
@@ -32,7 +33,7 @@ const (
 	formFieldAcceptCriteria
 	formFieldIteration
 	formFieldAssignee
-	formFieldProfile // last, so that it stays visible; see formFooter
+	formFieldProfile // last, because it is part of the fixed footer
 	formFieldCount   // sentinel
 )
 
@@ -89,6 +90,9 @@ func (m Model) handleFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 
 	key := msg.String()
+	if !m.formFits() && key != "esc" {
+		return m, nil // never edit or submit what the terminal cannot show
+	}
 	switch key {
 	case "esc":
 		m.showForm = false
@@ -99,10 +103,6 @@ func (m Model) handleFormKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		f.err = ""
-		if !m.destinationFits() {
-			f.err = "enlarge the terminal to see the profile"
-			return m, nil
-		}
 		f.submitting = true
 		return m, createTask(*f)
 	case "tab":
@@ -279,20 +279,65 @@ func defaultFormTypeIndex(parent *model.Task) int {
 
 // ── Form rendering ─────────────────────────────────────────────────────
 
+const (
+	formMinWidth  = 35 // fits a label and the longest type; see formWidth
+	formFrameRows = 4  // border and padding
+	formBodyRows  = 15 // everything above the footer
+)
+
+// renderForm fits the form to the terminal, because Bubble Tea would cut a view
+// that is too tall. The footer is always shown and the fields above it scroll
+// to keep the focused one visible.
 func (m Model) renderForm() string {
+	if !m.formFits() {
+		msg := lipgloss.NewStyle().Width(max(1, m.width)).MaxHeight(max(1, m.height)).
+			Render("Enlarge the terminal to create a work item, or press esc to cancel.")
+		return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, msg)
+	}
+
+	footer := m.formFooter()
+	body, focused := m.formBody()
+	rows := min(len(body), m.height-formFrameRows-lipgloss.Height(footer))
+	top := max(0, min(focused-rows/2, len(body)-rows))
+	content := strings.Join(body[top:top+rows], "\n") + "\n" + footer
+
+	box := ui.BorderStyle.Width(m.formWidth()).Render(content)
+	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+}
+
+func (m Model) formWidth() int {
+	return min(72, m.width-4)
+}
+
+// formFits reports whether the terminal has room for the frame, one field, the
+// whole destination and a one-line error.
+func (m Model) formFits() bool {
+	return m.formWidth() >= formMinWidth && m.formErrorRows() >= 1
+}
+
+// formErrorRows returns how many rows an error may take. It grows with the
+// terminal, but leaves room for the destination and at least one field.
+func (m Model) formErrorRows() int {
+	fixed := formFrameRows + lipgloss.Height(m.formDestination()) + lipgloss.Height(formHint(m.formWidth()))
+	return min(max(1, m.height-fixed-formBodyRows-1), m.height-fixed-2)
+}
+
+// formBody returns the rows above the footer, one line each, and the index of
+// the focused one.
+func (m Model) formBody() ([]string, int) {
 	f := m.form
-	w := m.formWidth()
-	fieldW := w - 22 // padding 4, label 17, cursor 1; longer rows would wrap
-
-	var b strings.Builder
-	b.WriteString(ui.TitleStyle.Render("  Create work item") + "\n\n")
-
+	inner := m.formWidth() - 4
+	rows := []string{ui.TitleStyle.Render("  Create work item"), ""}
+	focused := 0
 	for i, spec := range formFieldSpecs[:formFieldProfile] {
 		switch i {
 		case formFieldTags:
-			b.WriteString("\n" + ui.DimStyle.Render("  -- Delivery plan --") + "\n")
+			rows = append(rows, "", ui.DimStyle.Render("  -- Delivery plan --"))
 		case formFieldIteration:
-			b.WriteString("\n")
+			rows = append(rows, "")
+		}
+		if f.field == i {
+			focused = len(rows)
 		}
 
 		var value string
@@ -305,56 +350,49 @@ func (m Model) renderForm() string {
 		case spec.date && f.values[i] == "" && f.field != i:
 			value = ui.DimStyle.Render("YYYY-MM-DD")
 		default:
-			value = f.textInput(i, fieldW)
+			value = f.textInput(i, inner-18) // label 17, cursor 1
 		}
-		b.WriteString(f.row(spec.label, value, f.field == i))
+		rows = append(rows, f.row(spec.label, value, f.field == i))
 	}
 
 	// Parent (read-only)
-	parentLabel := ui.DimStyle.Render("none")
+	parent := "none"
 	if f.parent != nil {
-		parentLabel = ui.DimStyle.Render(fmt.Sprintf("#%s %s", oneLine(f.parent.ID), truncate(f.parent.Title, 40)))
+		parent = fmt.Sprintf("#%s %s", oneLine(f.parent.ID), oneLine(f.parent.Title))
 	}
-	b.WriteString(f.row("Parent", parentLabel, false))
-	b.WriteString(m.formFooter())
-
-	box := ui.BorderStyle.Width(w).Render(b.String())
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
+	rows = append(rows, f.row("Parent", ui.DimStyle.Render(truncate(parent, inner-17)), false))
+	if f.field == formFieldProfile {
+		focused = len(rows) - 1 // keep the rows next to the footer in view
+	}
+	return rows, focused
 }
 
-func (m Model) formWidth() int {
-	return min(72, m.width-4)
-}
-
-// formFooter renders the destination and everything below it. Bubble Tea drops
-// lines from the top of a view that is too tall, so the footer stays visible.
-// The destination is wrapped rather than shortened, because a shortened one can
-// look the same for two organizations.
+// formFooter renders the part of the form that never scrolls: the destination,
+// an error or progress line, and the key hint.
 func (m Model) formFooter() string {
 	f := m.form
-	w := m.formWidth()
-	var b strings.Builder
-	b.WriteString(f.row("Profile", f.profileValue(), f.field == formFieldProfile))
-
+	inner := m.formWidth() - 4
+	parts := []string{m.formDestination()}
 	if f.err != "" {
-		// Keep the rest of the form on screen: it takes 23 rows without the error.
-		lines := strings.Split(lipgloss.NewStyle().Width(max(1, w-4)).Render("  "+oneLine(f.err)), "\n")
-		lines = lines[:min(len(lines), max(1, m.height-23))]
-		b.WriteString("\n" + ui.OverdueStyle.Render(strings.Join(lines, "\n")))
+		lines := strings.Split(lipgloss.NewStyle().Width(inner).Render("  "+oneLine(f.err)), "\n")
+		lines = lines[:min(len(lines), m.formErrorRows())]
+		parts = append(parts, "", ui.OverdueStyle.Render(strings.Join(lines, "\n")))
+	} else if f.submitting {
+		parts = append(parts, "", ui.StatusStyle.Render("  submitting..."))
 	}
-	if f.submitting {
-		b.WriteString("\n" + ui.StatusStyle.Render("  submitting..."))
-	}
-
-	b.WriteString("\n\n")
-	b.WriteString(ui.DimStyle.Render("  ctrl+s submit  esc cancel  tab next field"))
-	return b.String()
+	return strings.Join(append(parts, formHint(m.formWidth())), "\n")
 }
 
-// destinationFits reports whether the terminal shows the whole destination.
-func (m Model) destinationFits() bool {
-	w := m.formWidth()
-	return w >= 20 && lipgloss.Height(ui.BorderStyle.Width(w).Render(m.formFooter())) <= m.height
+// formDestination renders the profile row. It is wrapped rather than shortened,
+// because a shortened one can look the same for two organizations.
+func (m Model) formDestination() string {
+	row := m.form.row("Profile", m.form.profileValue(), m.form.field == formFieldProfile)
+	return lipgloss.NewStyle().Width(max(1, m.formWidth()-4)).Render(row)
+}
+
+func formHint(width int) string {
+	return lipgloss.NewStyle().Width(max(1, width-4)).
+		Render("\n" + ui.DimStyle.Render("  ctrl+s submit  esc cancel  tab next field"))
 }
 
 // profileValue renders the selected destination, or a prompt to choose one.
@@ -377,19 +415,24 @@ func (f createForm) row(label, value string, focused bool) string {
 	if focused {
 		style = ui.FilterStyle
 	}
-	return style.Render(fmt.Sprintf("  %-14s ", label)) + value + "\n"
+	return style.Render(fmt.Sprintf("  %-14s ", label)) + value
 }
 
 // textInput renders the last line of a field's value, scrolled to fit width.
-// At least one character is shown, however narrow the terminal is.
+// It never takes more than width cells, not counting the cursor.
 func (f createForm) textInput(field, width int) string {
 	width = max(1, width)
 	text := ui.PlainText(f.values[field])
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
 		text = text[i+1:]
 	}
-	if r := []rune(text); len(r) > width {
-		text = string(r[len(r)-width:])
+	text = ui.LineText(text) // tabs would be expanded after measuring
+	if extra := ansi.StringWidth(text) - width; extra > 0 {
+		cut := ansi.TruncateLeft(text, extra, "")
+		if ansi.StringWidth(cut) > width { // the cut fell inside a wide character
+			cut = ansi.TruncateLeft(text, extra+1, "")
+		}
+		text = cut
 	}
 
 	if f.field == field {

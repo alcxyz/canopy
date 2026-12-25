@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -126,16 +127,9 @@ func TestEndingSearchRestoresHistoryWindow(t *testing.T) {
 	}
 }
 
-// visible returns what a terminal shows of the view: Bubble Tea drops lines
-// from the top when there are too many. Borders and spacing are removed, so
-// wrapped text can be searched.
-func visible(m Model) string {
-	lines := strings.Split(ansi.Strip(m.View()), "\n")
-	lines = lines[max(0, len(lines)-m.height):]
-	return strings.NewReplacer("│", "", " ", "").Replace(strings.Join(lines, ""))
-}
-
-func TestDestinationIsShownInFullOrNotSubmitted(t *testing.T) {
+// TestCreateFormFitsEveryTerminal checks that whatever can be edited or
+// submitted is on screen, for every size, focused field and message.
+func TestCreateFormFitsEveryTerminal(t *testing.T) {
 	long := strings.Repeat("Consulting-", 8)
 	m := newTestModel(&fakeBackend{name: long + "East"}, &fakeBackend{name: long + "West"})
 	m.cfg.Profiles = []config.Profile{
@@ -143,58 +137,92 @@ func TestDestinationIsShownInFullOrNotSubmitted(t *testing.T) {
 		{Name: long + "West", Org: "other", Project: "web"},
 	}
 	m.openCreateForm()
-	m, _ = press(t, m, "l")
-	m.form.values[formFieldTitle] = "secret"
+	m, _ = press(t, m, "l", "l")
+	for i := range m.form.values {
+		m.form.values[i] = strings.Repeat("界x\t", 50)
+	}
+	m.form.values[formFieldStartDate], m.form.values[formFieldTargetDate] = "", ""
 
-	submitted, refused := 0, 0
-	for width := 1; width <= 90; width += 4 {
-		for height := 1; height <= 26; height++ {
-			for dest, want := range []string{long + "East(acme/web)", long + "West(other/web)"} {
-				m.width, m.height = width, height
-				m.form.destIdx = dest
-				m.form.err = ""
-				next, cmd := submit(m)
-				if cmd == nil {
-					refused++
-					if next.form.err == "" || next.form.submitting {
-						t.Fatalf("%dx%d: refused without a reason", width, height)
+	// Widths around the limits: the narrowest form (39) and the widest (76).
+	for _, width := range []int{1, 20, 38, 39, 40, 49, 75, 76, 80, 90} {
+		t.Run(fmt.Sprintf("width %d", width), func(t *testing.T) {
+			t.Parallel()
+			open := 0
+			for height := 1; height <= 40; height++ {
+				for field := range formFieldCount {
+					for _, message := range []string{"", "short error", strings.Repeat("long error ", 40)} {
+						m := m
+						m.width, m.height = width, height
+						m.form.field, m.form.err = field, message
+						if m.formFits() {
+							open++
+						}
+						checkFormOnScreen(t, m, long+"West(other/web)")
 					}
-					continue
-				}
-				submitted++
-				if !strings.Contains(visible(m), want) {
-					t.Fatalf("%dx%d: submitted without showing %q:\n%s", width, height, want, m.View())
 				}
 			}
-		}
-	}
-	if submitted == 0 || refused == 0 {
-		t.Errorf("submitted %d, refused %d; want some of both", submitted, refused)
+			if wide := width >= 39; wide != (open > 0) {
+				t.Errorf("form was usable %d times", open)
+			}
+		})
 	}
 }
 
-func TestCreateFormFitsSmallTerminal(t *testing.T) {
+// checkFormOnScreen fails unless the form shows the destination, the focused
+// field and any error, or else accepts no input.
+func checkFormOnScreen(t *testing.T, m Model, destination string) {
+	t.Helper()
+	view := ansi.Strip(m.View())
+	lines := strings.Split(view, "\n")
+	if len(lines) > m.height {
+		t.Fatalf("height %d: view has %d lines", m.height, len(lines))
+	}
+
+	sent, cmd := submit(m)
+	if !m.formFits() {
+		typed, _ := press(t, m, "z")
+		if typed.form.values != m.form.values || cmd != nil || sent.form.submitting {
+			t.Fatalf("height %d: form accepts input it cannot show", m.height)
+		}
+		return
+	}
+	if cmd == nil || !sent.form.submitting {
+		t.Fatalf("height %d: submit refused: %q", m.height, sent.form.err)
+	}
+	field := m.form.field
+	// Wrapped text can only be searched without borders and spacing.
+	flat := strings.NewReplacer("│", "", " ", "").Replace(strings.Join(lines, ""))
+	switch {
+	case !strings.Contains(flat, destination):
+		t.Fatalf("height %d: destination not shown in full:\n%s", m.height, view)
+	case !strings.Contains(view, "  "+formFieldSpecs[field].label+" "):
+		t.Fatalf("height %d: focused field %d not shown:\n%s", m.height, field, view)
+	case field != formFieldType && field != formFieldProfile && !strings.Contains(view, "█"):
+		t.Fatalf("height %d: cursor of field %d not shown:\n%s", m.height, field, view)
+	case m.form.err != "" && !strings.Contains(view, m.form.err[:10]):
+		t.Fatalf("height %d: error not shown:\n%s", m.height, view)
+	}
+}
+
+func TestCreateFormShowsEverythingAt80x24(t *testing.T) {
 	m := destinationModel(&fakeBackend{name: "A"}, &fakeBackend{name: "B"})
 	m.width, m.height = 80, 24
 	m.openCreateForm()
 	m, _ = press(t, m, "l")
-	for i := range m.form.values {
-		m.form.values[i] = strings.Repeat("x", 100)
-	}
-	for _, err := range []string{"", strings.Repeat("long error ", 30)} {
-		m.form.err = err
-		for field := range formFieldCount {
-			m.form.field = field
-			view := m.View()
-			if n := strings.Count(view, "\n") + 1; n > m.height {
-				t.Errorf("field %d: form has %d lines for height %d", field, n, m.height)
-			}
-			if !strings.Contains(view, "A (acme/web)") || !strings.Contains(view, err[:min(len(err), 10)]) {
-				t.Errorf("field %d: profile or error is missing", field)
-			}
+	view := m.View()
+	for _, want := range []string{"Create work item", "Title", "Criteria", "Parent", "A (acme/web)", "ctrl+s submit"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("%q is missing at 80x24", want)
 		}
 	}
-	if !m.destinationFits() {
-		t.Error("80x24 should be large enough to submit")
+}
+
+func TestPausedFormCanBeCancelled(t *testing.T) {
+	m := destinationModel(&fakeBackend{name: "A"})
+	m.openCreateForm()
+	m.width, m.height = 20, 5
+	m, _ = press(t, m, "esc")
+	if m.showForm {
+		t.Error("esc should close a form that does not fit")
 	}
 }
