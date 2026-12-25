@@ -39,24 +39,35 @@ var clipboardCommands = [][]string{
 
 // CopyToClipboard writes s to the operating system clipboard.
 func CopyToClipboard(s string) error {
-	var args []string
 	switch runtime.GOOS {
 	case "darwin":
-		args = []string{"pbcopy"}
+		return copyWith([][]string{{"pbcopy"}}, s)
 	case "windows":
-		args = []string{"clip"}
+		return copyWith([][]string{{"clip"}}, s)
 	default:
-		for _, c := range clipboardCommands {
-			if _, err := exec.LookPath(c[0]); err == nil {
-				args = c
-				break
-			}
-		}
+		return copyWith(clipboardCommands, s)
 	}
-	if args == nil {
+}
+
+// copyWith pipes s to the first command that accepts it. An installed writer
+// can still fail (wl-copy does in an X11 session), so the rest are tried
+// before giving up. The error names every writer that failed.
+func copyWith(commands [][]string, s string) error {
+	var failures []string
+	for _, args := range commands {
+		if _, err := exec.LookPath(args[0]); err != nil {
+			continue
+		}
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Stdin = strings.NewReader(s)
+		err := cmd.Run()
+		if err == nil {
+			return nil
+		}
+		failures = append(failures, fmt.Sprintf("%s: %v", args[0], err))
+	}
+	if len(failures) == 0 {
 		return errors.New("no clipboard tool found (install wl-clipboard, xclip or xsel)")
 	}
-	cmd := exec.Command(args[0], args[1:]...)
-	cmd.Stdin = strings.NewReader(s)
-	return cmd.Run()
+	return errors.New(strings.Join(failures, "; "))
 }
