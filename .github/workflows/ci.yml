@@ -102,6 +102,11 @@ jobs:
     name: Publish
     needs: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Publish one version at a time. Overlapping runs could otherwise both pass
+    # the superseded-version check, and the older one could finish last.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
     permissions:
       contents: write # push release tags and publish the release
     runs-on: ubuntu-latest

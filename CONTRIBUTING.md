@@ -87,6 +87,8 @@ If the Publish job fails, rerun the failed jobs of that workflow run:
   fails if the Homebrew cask or AUR package is still at an older version;
   update that package by hand, using the release's checksums.
 - Once a newer version is tagged, the older one is no longer published.
+- Publish jobs run one at a time. GitHub keeps only the latest waiting job, so
+  rerun a Publish job that was cancelled while waiting.
 
 ### Version numbering
 
