@@ -23,7 +23,7 @@ type TaskCreator interface {
 
 The TUI form accepts plain text for descriptions; the backend is responsible for converting to its native format (HTML for Azure DevOps).
 
-The form shows the profile an item will be created in, with its organization and project. It is never shortened. The form fits itself to the terminal: the destination and the focused field are always visible while the other fields scroll. When there is no room for both, the form accepts no input except `esc`. A child is created in its parent's profile. For a top-level item, the user must choose when several profiles support creation; there is no default, because it could silently send confidential text to the wrong organization.
+The form shows the profile an item will be created in, with its organization and project. It is never shortened. The form fits itself to the terminal: the destination and the focused field are always visible while the other fields scroll. When there is no room for both, the form accepts no input except `esc`. A child is created in its parent's profile. For a top-level item, the user must choose when several profiles support creation; there is no default, because it could silently send confidential text to the wrong organization. The assignee also starts empty, so that nobody is assigned, and possibly notified, by accident.
 
 ## Alternatives Considered
 

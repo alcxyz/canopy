@@ -95,18 +95,37 @@ func TestChangingDestinationResetsItsDefaults(t *testing.T) {
 	m, _ = press(t, m, "l")
 	seqA := m.formSeq
 	m = send(m, iterationResolvedMsg{formSeq: seqA, path: `web\Sprint 1`})
-	if m.form.values[formFieldAssignee] != "ann" || m.form.values[formFieldIteration] != `web\Sprint 1` {
+	if m.form.values[formFieldAssignee] != "" || m.form.values[formFieldIteration] != `web\Sprint 1` {
 		t.Fatalf("defaults for A = %q", m.form.values)
 	}
+	m.form.values[formFieldAssignee] = "ann"
 
 	m, _ = press(t, m, "l")
 	m = send(m, iterationResolvedMsg{formSeq: seqA, path: `web\Sprint 1`})
-	if m.form.values[formFieldAssignee] != "bob" || m.form.values[formFieldIteration] != "" {
+	if m.form.values[formFieldAssignee] != "" || m.form.values[formFieldIteration] != "" {
 		t.Errorf("values from A kept for B: %q", m.form.values)
 	}
 	m = send(m, iterationResolvedMsg{formSeq: m.formSeq, path: `api\Sprint 9`})
 	if got := m.form.values[formFieldIteration]; got != `api\Sprint 9` {
 		t.Errorf("sprint = %q", got)
+	}
+}
+
+func TestCreatedItemStaysInStatusUntilNextLoad(t *testing.T) {
+	m := newTestModel(&fakeBackend{name: "A"})
+	m.statusMsg = "copied URL to clipboard"
+	m.openCreateForm()
+	m = send(m, taskCreatedMsg{task: model.Task{ID: "42", Type: model.TypeTask, Title: "new"}})
+	if status := m.renderStatusBar(); !strings.HasSuffix(status, "Created task #42") {
+		t.Errorf("status during the refresh = %q", status)
+	}
+	m = send(m, tasksLoadedMsg{seq: m.loadSeq, days: m.scopeDays})
+	if status := m.renderStatusBar(); !strings.Contains(status, "Created task #42 · ") || !strings.Contains(status, "0 team") {
+		t.Errorf("status after the refresh = %q", status)
+	}
+	m, _ = press(t, m, "r")
+	if status := m.renderStatusBar(); strings.Contains(status, "#42") {
+		t.Errorf("status after the next load = %q", status)
 	}
 }
 

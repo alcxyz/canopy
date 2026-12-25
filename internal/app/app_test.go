@@ -245,7 +245,7 @@ func TestCreateFormUsesParentProfile(t *testing.T) {
 	if !m.showForm || m.form.destinations[m.form.destIdx].creator != backend.TaskCreator(b) {
 		t.Fatal("form should create in the parent's profile")
 	}
-	if m.form.values[formFieldAssignee] != "bob" || formTypes[m.form.typeIdx] != model.TypeUserStory {
+	if m.form.values[formFieldAssignee] != "" || formTypes[m.form.typeIdx] != model.TypeUserStory {
 		t.Errorf("defaults: assignee=%q type=%s", m.form.values[formFieldAssignee], formTypes[m.form.typeIdx])
 	}
 

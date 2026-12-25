@@ -58,7 +58,6 @@ var formFieldSpecs = [formFieldCount]struct {
 // destination is a profile that work items can be created in.
 type destination struct {
 	creator backend.TaskCreator
-	profile string
 	label   string // profile name with its organization and project
 }
 
@@ -205,9 +204,10 @@ func (m *Model) openCreateForm() tea.Cmd {
 	return m.setDestination(0)
 }
 
-// setDestination selects the profile to create in and fills in its default
-// assignee and current sprint. Values entered for a previously selected profile
-// are dropped, since people and sprints differ between projects.
+// setDestination selects the profile to create in and fills in its current
+// sprint. The assignee stays empty, so that nobody is assigned by accident.
+// Values entered for a previously selected profile are dropped, since people
+// and sprints differ between projects.
 func (m *Model) setDestination(idx int) tea.Cmd {
 	f := &m.form
 	if idx == f.destIdx {
@@ -219,9 +219,6 @@ func (m *Model) setDestination(idx int) tea.Cmd {
 	}
 	f.destIdx = idx
 	dest := f.destinations[idx]
-	if f.values[formFieldAssignee] == "" {
-		f.values[formFieldAssignee] = m.defaultAssignee(dest.profile)
-	}
 	m.formSeq++
 	return resolveIteration(dest.creator, m.formSeq)
 }
@@ -235,7 +232,7 @@ func (m Model) destinationsFor(parent *model.Task) []destination {
 		if !ok || (parent != nil && b.Name() != parent.Profile) {
 			continue
 		}
-		out = append(out, destination{creator: creator, profile: b.Name(), label: m.profileLabel(b.Name())})
+		out = append(out, destination{creator: creator, label: m.profileLabel(b.Name())})
 	}
 	return out
 }
@@ -248,16 +245,6 @@ func (m Model) profileLabel(profile string) string {
 		}
 	}
 	return profile
-}
-
-// defaultAssignee returns the first team member of the named profile.
-func (m Model) defaultAssignee(profile string) string {
-	for _, p := range m.cfg.Profiles {
-		if p.Name == profile && len(p.Team) > 0 {
-			return p.Team[0]
-		}
-	}
-	return ""
 }
 
 func defaultFormTypeIndex(parent *model.Task) int {

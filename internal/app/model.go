@@ -66,6 +66,7 @@ type Model struct {
 	ready         bool
 	err           error
 	statusMsg     string
+	createdMsg    string // last created item, shown until the next load starts
 	notice        string // persistent configuration or backend problems
 
 	// Vim-style gg navigation

@@ -73,8 +73,12 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.showForm = false
-		m.statusMsg = fmt.Sprintf("Created %s #%s: %s", msg.task.Type, msg.task.ID, msg.task.Title)
-		return m, m.refresh()
+		// Keep the ID on screen after the refresh: an unassigned item is not in
+		// the lists when the profile has a team.
+		cmd := m.refresh()
+		m.createdMsg = fmt.Sprintf("Created %s #%s", msg.task.Type, msg.task.ID) // short, so load warnings still fit
+		m.statusMsg = ""
+		return m, cmd
 
 	case iterationResolvedMsg:
 		switch {

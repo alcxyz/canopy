@@ -90,6 +90,7 @@ func (m *Model) startLoad() tea.Cmd {
 	m.filterDays = m.scopeDays
 	m.loadSeq++
 	m.loadingTasks = true
+	m.createdMsg = ""
 	ctx, cancel := m.newLoadContext(&m.cancelLoad)
 	return loadTasks(ctx, cancel, m.backends, m.loadSeq, m.scopeDays)
 }

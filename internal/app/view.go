@@ -112,6 +112,9 @@ func (m Model) visibleRows() int {
 
 func (m Model) renderStatusBar() string {
 	msg := m.statusMsg
+	if m.createdMsg != "" {
+		msg = strings.TrimSuffix(m.createdMsg+" · "+msg, " · ")
+	}
 	if m.loadingTasks || m.loadingView {
 		msg = "⏳ " + msg
 	}
