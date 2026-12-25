@@ -120,7 +120,7 @@ Views support these filter fields:
 | Path | Purpose |
 |------|---------|
 | `$XDG_CONFIG_HOME/canopy/config.yaml` | Configuration |
-| `$XDG_CACHE_HOME/canopy/` | Cached task data |
+| `$XDG_CACHE_HOME/canopy/` | Cached task data and the last active tab, unencrypted; quit canopy before deleting it |
 | `$XDG_STATE_HOME/canopy/canopy.log` | Runtime log |
 
 ## Key bindings

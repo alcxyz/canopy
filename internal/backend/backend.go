@@ -14,9 +14,13 @@ type Backend interface {
 	// Name returns a human-readable name for this backend instance.
 	Name() string
 
-	// ListTasks returns all tasks matching the given filter. When the backend
-	// caps the result size, it returns the capped tasks together with an error
-	// wrapping ErrTruncated.
+	// ListTasks returns the tasks matching the given filter.
+	// filter.UpdatedSince bounds them by their last change; an empty value
+	// means any age.
+	//
+	// When the backend caps the result size, it returns the capped tasks
+	// together with an error wrapping ErrTruncated. Any other error means the
+	// result is incomplete, and callers must not use the tasks.
 	ListTasks(ctx context.Context, filter config.Filter) ([]model.Task, error)
 
 	// ListSprints returns available sprints/iterations.

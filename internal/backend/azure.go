@@ -127,6 +127,9 @@ func httpError(status int, body []byte) error {
 
 // ── ListTasks ───────────────────────────────────────────────────────────
 
+// ListTasks queries the matching IDs, then fetches the work items in batches.
+// It keeps the wiqlTop most recently changed matches. A failed query or batch
+// fails the whole call; failed parent title lookups only leave titles empty.
 func (a *azureBoards) ListTasks(ctx context.Context, filter config.Filter) ([]model.Task, error) {
 	iterPath, err := a.resolveIterationPath(ctx, filter.Sprint)
 	if err != nil {

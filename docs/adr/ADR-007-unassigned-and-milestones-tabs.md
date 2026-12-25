@@ -1,7 +1,8 @@
 # ADR-007: Unassigned and Milestones tabs
 
 **Status:** Accepted
-**Date:** 2026-04-29
+**Date:** 2026-04-29, updated 2026-12-25 (implementation status and labelling of milestone totals, per [#26](https://github.com/alcxyz/canopy/issues/26#issuecomment-6304813097))
+**Implementation:** Pending. As of 2026-12-25 neither tab, the `m` toggle nor `milestone_tags` exists, and the tab bar still has the four tabs of [ADR-003](ADR-003-tui-navigation-and-filtering.md).
 **Applies to:** `internal/app/model.go`, `internal/app/update.go`, `internal/app/view.go`, `internal/app/commands.go`
 
 ## Context
@@ -39,6 +40,8 @@ Operates in two modes, toggled with `m`:
 - **Tag mode**: groups tasks by configured `milestone_tags` (defaults to `["Milestone"]`). Same progress display.
 
 Press Enter to drill into a group and see its tasks. Esc returns to the group list. Standard filters and nav stack work within a drilled group.
+
+Totals and progress cover only the tasks canopy has loaded, not every item in the iteration or milestone, and must be labelled that way. Loading complete milestone membership would be a separate decision.
 
 ### Configuration
 
