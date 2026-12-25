@@ -373,6 +373,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if t, ok := m.taskAtCursor(); ok {
 			m.showDetail = true
 			m.detailTask = t
+			m.detailRow = m.cursor
 		}
 	case " ":
 		if t, ok := m.taskAtCursor(); ok {
@@ -418,18 +419,9 @@ func (m Model) handleDetailKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.navStack = append(m.navStack, m.detailTask)
 		m.cursor = 0
 	case "[":
-		if m.cursor > 0 {
-			m.cursor--
-			if t, ok := m.taskAtCursor(); ok {
-				m.detailTask = t
-			}
-		}
+		m.moveDetail(-1)
 	case "]":
-		tasks := m.currentTasks()
-		if m.cursor < len(tasks)-1 {
-			m.cursor++
-			m.detailTask = tasks[m.cursor]
-		}
+		m.moveDetail(1)
 	case "o":
 		if m.detailTask.URL != "" {
 			return m, openURL(m.detailTask.URL)
@@ -650,6 +642,33 @@ func (m *Model) navigateSibling(delta int) {
 	if next := i + delta; i >= 0 && next >= 0 && next < len(siblings) {
 		m.navStack[depth-1] = siblings[next]
 		m.cursor = 0
+	}
+}
+
+// moveDetail shows the task delta rows away from the displayed one. A refresh
+// can move rows under the open overlay, so the displayed task is looked up when
+// it is no longer in its row. If it is gone, its neighbours are the rows around
+// its old place.
+func (m *Model) moveDetail(delta int) {
+	tasks := m.currentTasks()
+	i := m.detailRow
+	inRow := i < len(tasks) && tasks[i].ID == m.detailTask.ID && tasks[i].Profile == m.detailTask.Profile
+	if !inRow {
+		i = m.siblingIndex(tasks, m.detailTask)
+	}
+	next := i + delta
+	if i < 0 {
+		next = min(m.detailRow, len(tasks)) // the task that followed the removed one
+		if delta < 0 {
+			next--
+		}
+	}
+	switch {
+	case next >= 0 && next < len(tasks):
+		m.detailTask = tasks[next]
+		m.cursor, m.detailRow = next, next
+	case i >= 0:
+		m.cursor, m.detailRow = i, i
 	}
 }
 
