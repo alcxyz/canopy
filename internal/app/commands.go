@@ -87,6 +87,7 @@ func statusFilters(states ...model.TaskState) []string {
 // stays covered as days pass.
 func (m *Model) startLoad() tea.Cmd {
 	m.scopeDays = m.requiredScopeDays()
+	m.filterDays = m.scopeDays
 	m.loadSeq++
 	m.loadingTasks = true
 	ctx, cancel := m.newLoadContext(&m.cancelLoad)

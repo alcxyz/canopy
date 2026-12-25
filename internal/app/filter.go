@@ -17,6 +17,23 @@ var timeBuckets = []string{"today", "yesterday", "this week", "last week", "this
 // dateFields are the available timestamp fields for the F date-field cycle.
 var dateFields = []string{"updated", "created", "start", "target", "closed", "state changed"}
 
+// filterState holds the filters of one tab. The zero value has none active.
+type filterState struct {
+	filterQuery string // text filter (/ key)
+
+	// Cycle quick-filter (f=date, d=assignee, s=type, t=tag)
+	cycleField  string
+	cycleValues []string
+	cycleIdx    int
+
+	// Index into dateFields: which timestamp the date filter applies to.
+	dateFieldIdx int
+
+	// History window the filters were chosen from, so that returning to the
+	// tab shows the same tasks. 0 means the default.
+	filterDays int
+}
+
 // bucketRange returns the [start, end) interval covered by a date bucket.
 // Weeks start on Monday.
 func bucketRange(label string, now time.Time) (start, end time.Time, ok bool) {
@@ -77,7 +94,7 @@ func bucketDays(label string, now time.Time) int {
 	return int(math.Round(today.Sub(startDay).Hours() / 24))
 }
 
-// requiredScopeDays returns the history window the task tabs need. The window
+// requiredScopeDays returns the history window the active tab needs. The window
 // only widens while a date filter is active, so cycling through buckets does
 // not reload back and forth, and it is kept while other filters chosen from
 // the wider data remain active; clearing all filters restores the default.
@@ -89,9 +106,9 @@ func (m Model) requiredScopeDays() int {
 	case m.viewOpen():
 		return defaultScopeDays
 	case isDate:
-		return max(m.scopeDays, defaultScopeDays, bucketDays(label, time.Now()))
+		return max(m.filterDays, defaultScopeDays, bucketDays(label, time.Now()))
 	case m.hasFilters():
-		return max(m.scopeDays, defaultScopeDays)
+		return max(m.filterDays, defaultScopeDays)
 	}
 	return defaultScopeDays
 }
@@ -100,6 +117,7 @@ func (m Model) requiredScopeDays() int {
 // history window than the one loaded (ADR-003: f overrides the default scope).
 func (m *Model) syncScope() tea.Cmd {
 	days := m.requiredScopeDays()
+	m.filterDays = days
 	if days == m.scopeDays || len(m.backends) == 0 {
 		return nil
 	}
@@ -279,7 +297,7 @@ func (m *Model) doCycleDateField() {
 func (m *Model) clearCycleFilter() {
 	m.cycleField = ""
 	m.cycleValues = nil
-	m.cycleIdx = -1
+	m.cycleIdx = 0
 }
 
 // hasFilters reports whether a text or cycle filter is active.

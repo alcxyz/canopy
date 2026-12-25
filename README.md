@@ -150,6 +150,8 @@ Views support these filter fields:
 | `t` | Cycle by tag / label |
 | `esc` | Clear all filters |
 
+Each tab keeps its own filters while you switch between tabs. Leaving a view clears the filters set in it, and filters are not saved when you quit.
+
 ### Actions
 
 | Key | Action |

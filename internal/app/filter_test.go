@@ -28,7 +28,7 @@ func TestCollectCycleValues_PresetTagsStayFirst(t *testing.T) {
 func TestCollectCycleValues_UsesFullTextMatch(t *testing.T) {
 	m := Model{
 		activeTab:   tabTeam,
-		filterQuery: "ABC-123",
+		filterState: filterState{filterQuery: "ABC-123"},
 		teamTasks:   []model.Task{{ID: "ABC-123", Assignee: "Alice"}},
 	}
 

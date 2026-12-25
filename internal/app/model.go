@@ -23,7 +23,7 @@ const (
 	tabViews
 )
 
-var tabNames = []string{"1 My Tasks", "2 Team", "3 Done", "4 Views"}
+var tabNames = [...]string{"1 My Tasks", "2 Team", "3 Done", "4 Views"}
 
 // defaultScopeDays is how many days of history (by last change) the task tabs
 // load by default (ADR-003). The f date filter widens it when a bucket reaches
@@ -73,17 +73,11 @@ type Model struct {
 	prevKeyAt time.Time
 	ggTimeout time.Duration
 
-	// Text filter (/ key)
-	filtering   bool
-	filterQuery string
-
-	// Cycle quick-filter (f=date, d=assignee, s=type, t=tag)
-	cycleField  string
-	cycleValues []string
-	cycleIdx    int
-
-	// Index into dateFields: which timestamp the date filter applies to.
-	dateFieldIdx int
+	// Filters of the active tab, and those of the other tabs while they are
+	// not shown. The active tab's entry in tabFilters is stale.
+	filterState
+	tabFilters [len(tabNames)]filterState
+	filtering  bool // the text filter is being typed
 
 	// Navigation stack for drilling into parent tasks.
 	navStack []model.Task
@@ -147,7 +141,6 @@ func New(o Options) Model {
 		cfg:        o.Cfg,
 		backends:   backends,
 		viewIdx:    -1,
-		cycleIdx:   -1,
 		ggTimeout:  400 * time.Millisecond,
 		scopeDays:  defaultScopeDays,
 		loadedDays: defaultScopeDays,

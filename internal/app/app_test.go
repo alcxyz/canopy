@@ -46,7 +46,6 @@ func newTestModel(backends ...backend.Backend) Model {
 		cfg:        config.Config{RefreshSecs: 300, Views: []config.View{{Name: "Standup"}, {Name: "Review"}}},
 		backends:   backends,
 		viewIdx:    -1,
-		cycleIdx:   -1,
 		scopeDays:  defaultScopeDays,
 		loadedDays: defaultScopeDays,
 		ggTimeout:  400 * time.Millisecond,

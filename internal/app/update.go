@@ -488,12 +488,15 @@ func (m *Model) scrollToCursor() {
 
 // ── Tabs, views and navigation ──────────────────────────────────────────
 
+// switchTab shows another tab with the filters it had when it was last shown.
+// Drill-downs and open views, including a view's filters, are left behind.
 func (m *Model) switchTab(next tab) tea.Cmd {
 	m.closeView()
+	m.tabFilters[m.activeTab] = m.filterState
 	m.activeTab = next
+	m.filterState = m.tabFilters[next]
 	m.cursor = 0
 	m.navStack = nil
-	m.clearFilters()
 	m.saveState()
 	return m.syncScope()
 }
@@ -528,7 +531,7 @@ func (m *Model) closeView() {
 		return
 	}
 	m.navStack = nil
-	m.clearFilters()
+	m.filterState = filterState{} // including the date field
 	m.cursor = m.viewIdx
 	m.viewIdx = -1
 	m.viewTasks = nil

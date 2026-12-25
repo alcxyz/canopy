@@ -53,7 +53,7 @@ func (m Model) renderHeader() string {
 	b.WriteString(ui.TitleStyle.Render("canopy"))
 	b.WriteString("\n\n")
 
-	b.WriteString(ui.RenderTabs(tabNames, int(m.activeTab), m.width))
+	b.WriteString(ui.RenderTabs(tabNames[:], int(m.activeTab), m.width))
 	if indicator := m.filterIndicator(); indicator != "" {
 		b.WriteString("  ")
 		b.WriteString(ui.FilterStyle.Render(oneLine(indicator)))
