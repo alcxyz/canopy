@@ -278,3 +278,28 @@ profiles:
 		t.Errorf("problems = %q", problems)
 	}
 }
+
+func TestCacheKeyFollowsTeamMembership(t *testing.T) {
+	key := func(team ...string) string {
+		return Config{Profiles: []Profile{{Name: "Work", Org: "org", Team: team}}}.CacheKey()
+	}
+	base := key("ann", "bob")
+	for _, team := range [][]string{nil, {"ann"}, {"ann", "eve"}, {"ann bob"}} {
+		if key(team...) == base {
+			t.Errorf("team %q shares a cache key with [ann bob]", team)
+		}
+	}
+	for _, team := range [][]string{{"bob", "ann"}, {"ann", "bob", "ann"}} {
+		if key(team...) != base {
+			t.Errorf("team %q selects the same tasks but changes the cache key", team)
+		}
+	}
+}
+
+func TestCacheKeyKeepsTeamOrderInConfig(t *testing.T) {
+	team := []string{"bob", "ann"}
+	_ = Config{Profiles: []Profile{{Team: team}}}.CacheKey()
+	if team[0] != "bob" {
+		t.Error("CacheKey reordered the configured team")
+	}
+}

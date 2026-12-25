@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -269,14 +270,18 @@ func UpdatedSinceDays(s string) (int, bool) {
 	return 0, false
 }
 
-// CacheKey returns a string derived from profile settings so the cache is
-// automatically invalidated when the user renames a profile or changes its
-// org/project/owner. Cached tasks record their profile name, so a rename must
-// invalidate them.
+// CacheKey returns a string derived from the profile settings that decide which
+// tasks are cached, so the cache is invalidated when the user renames a profile
+// or changes its org, project, owner or team. Cached tasks record their profile
+// name, so a rename must invalidate them. Reordering or repeating team members
+// selects the same tasks and keeps the cache.
 func (c Config) CacheKey() string {
 	var parts []string
 	for _, p := range c.Profiles {
-		parts = append(parts, fmt.Sprintf("%s|%s|%s|%s|%s", p.Name, p.Backend, p.Org, p.Project, p.Owner))
+		team := slices.Clone(p.Team)
+		slices.Sort(team)
+		team = slices.Compact(team)
+		parts = append(parts, fmt.Sprintf("%q|%q|%q|%q|%q|%q", p.Name, p.Backend, p.Org, p.Project, p.Owner, team))
 	}
 	return strings.Join(parts, ";")
 }
