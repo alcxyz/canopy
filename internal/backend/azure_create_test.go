@@ -1,6 +1,10 @@
 package backend
 
 import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -256,5 +260,32 @@ func TestBuildCreateOps_EmptyParentIDProducesNoRelationOp(t *testing.T) {
 		if op.Path == "/relations/-" {
 			t.Errorf("expected no relation op for empty ParentID")
 		}
+	}
+}
+
+func TestCreateTask_PostsJSONPatch(t *testing.T) {
+	a := newTestAzure(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		if r.URL.Path != "/org/proj/_apis/wit/workitems/$User Story" || r.URL.Query().Get("api-version") != "7.0" {
+			t.Errorf("URL = %s", r.URL)
+		}
+		if got := r.Header.Get("Content-Type"); got != "application/json-patch+json" {
+			t.Errorf("Content-Type = %q", got)
+		}
+		var ops []jsonPatchOp
+		if err := json.NewDecoder(r.Body).Decode(&ops); err != nil || len(ops) != 1 || ops[0].Value != "New story" {
+			t.Errorf("ops = %+v, err = %v", ops, err)
+		}
+		_, _ = io.WriteString(w, `{"id":7,"fields":{"System.Title":"New story","System.WorkItemType":"User Story"}}`)
+	})
+
+	got, err := a.CreateTask(context.Background(), CreateTaskParams{Type: model.TypeUserStory, Title: "New story"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Task.ID != "7" || got.Task.Profile != "Work" {
+		t.Errorf("created task = %+v", got.Task)
 	}
 }

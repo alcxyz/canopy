@@ -508,7 +508,7 @@ func (a *azureBoards) CreateTask(ctx context.Context, params CreateTaskParams) (
 	reqURL := fmt.Sprintf("%s/_apis/wit/workitems/$%s?api-version=7.0",
 		a.baseURL, url.PathEscape(azType))
 
-	data, err := a.doRequestCT(ctx, "PATCH", reqURL, bytes.NewReader(body),
+	data, err := a.doRequestCT(ctx, "POST", reqURL, bytes.NewReader(body),
 		"application/json-patch+json")
 	if err != nil {
 		return CreateTaskResult{}, fmt.Errorf("creating work item: %w", err)
