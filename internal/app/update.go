@@ -73,8 +73,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.showForm = false
-		// Keep the ID on screen after the refresh: an unassigned item is not in
-		// the lists when the profile has a team.
+		// Keep the ID on screen after the refresh: the new item can be in another
+		// tab's list.
 		cmd := m.refresh()
 		m.createdMsg = fmt.Sprintf("Created %s #%s", msg.task.Type, msg.task.ID) // short, so load warnings still fit
 		m.statusMsg = ""
@@ -146,6 +146,7 @@ func (m Model) applyTasks(msg tasksLoadedMsg) Model {
 	} else {
 		failed := failedProfiles(msg.failures)
 		m.myTasks = keepFailedProfiles(m.myTasks, msg.myTasks, failed)
+		m.unassignedTasks = keepFailedProfiles(m.unassignedTasks, msg.unassignedTasks, failed)
 		m.teamTasks = keepFailedProfiles(m.teamTasks, msg.teamTasks, failed)
 		m.doneTasks = keepFailedProfiles(m.doneTasks, msg.doneTasks, failed)
 		m.tasksLoadedAt = time.Now()
@@ -157,8 +158,10 @@ func (m Model) applyTasks(msg tasksLoadedMsg) Model {
 		}
 		m.saveCachedTasks()
 		m.err = nil // partial failures are reported in the status bar
-		status = fmt.Sprintf("%d my · %d team · %d done",
-			len(m.myTasks), len(m.teamTasks), len(m.doneTasks)) + loadNotes(msg.truncated, msg.failures)
+		// Problems come first, because a narrow terminal cuts off the end.
+		status = strings.TrimPrefix(fmt.Sprintf("%s · %d my · %d unassigned · %d team · %d done",
+			loadNotes(msg.truncated, msg.failures),
+			len(m.myTasks), len(m.unassignedTasks), len(m.teamTasks), len(m.doneTasks)), " · ")
 	}
 	m.tasksStatus = status
 	if !m.viewOpen() {
@@ -289,7 +292,7 @@ func (m Model) handleKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		if m.activeTab < tabViews {
 			return m, m.switchTab(m.activeTab + 1)
 		}
-	case "1", "2", "3", "4":
+	case "1", "2", "3", "4", "5":
 		return m, m.switchTab(tab(key[0] - '1'))
 
 	// List navigation
@@ -574,6 +577,8 @@ func (m Model) tabTasks() []model.Task {
 	switch m.activeTab {
 	case tabMyTasks:
 		return m.myTasks
+	case tabUnassigned:
+		return m.unassignedTasks
 	case tabTeam:
 		return m.teamTasks
 	case tabDone:
@@ -625,7 +630,7 @@ func (m Model) childTasks(parent model.Task) []model.Task {
 	parentKey := m.keyFor(parent.Profile, parent.ID)
 	seen := make(map[taskKey]bool)
 	var children []model.Task
-	for _, list := range [][]model.Task{m.viewTasks, m.myTasks, m.teamTasks, m.doneTasks} {
+	for _, list := range [][]model.Task{m.viewTasks, m.myTasks, m.unassignedTasks, m.teamTasks, m.doneTasks} {
 		for _, t := range list {
 			if t.ParentID != parent.ID || m.keyFor(t.Profile, t.ParentID) != parentKey {
 				continue

@@ -1,7 +1,7 @@
 # ADR-004: Task drill-down navigation
 
 **Status:** Accepted
-**Date:** 2026-04-23, updated 2026-12-25 (which IDs count as the same task, per [#26](https://github.com/alcxyz/canopy/issues/26))
+**Date:** 2026-04-23, updated 2026-12-26 (unassigned tasks, per [#38](https://github.com/alcxyz/canopy/issues/38))
 **Applies to:** `internal/app/update.go`, `internal/app/view.go`, `internal/app/model.go`
 
 ## Context
@@ -14,7 +14,7 @@ The sibling project grove has a proven drill-down navigation pattern: Enter navi
 
 Add a navigation stack (`navStack []model.Task`) that tracks the chain of parent tasks the user has drilled into:
 
-**Enter** pushes the selected task onto the stack. The view then shows only tasks whose `ParentID` matches that task's `ID`, searching across all loaded task lists (myTasks, teamTasks, doneTasks) with deduplication. A breadcrumb trail renders above the task list showing the full path (e.g. `My Tasks > Epic Title > Story Title`).
+**Enter** pushes the selected task onto the stack. The view then shows only tasks whose `ParentID` matches that task's `ID`, searching across all loaded task lists (viewTasks, myTasks, unassignedTasks, teamTasks, doneTasks) with deduplication. A breadcrumb trail renders above the task list showing the full path (e.g. `My Tasks > Epic Title > Story Title`).
 
 IDs are only compared within one tracker, because separate organizations can use the same ID. Azure Boards profiles in the same organization count as one tracker, so parent links across its projects still work; every other profile is its own tracker.
 
@@ -24,7 +24,7 @@ IDs are only compared within one tracker, because separate organizations can use
 
 **`i`** opens the detail overlay (previously bound to Enter). Inside the overlay, `[`/`]` move between tasks and `enter` drills into the displayed task.
 
-Tab switching (`h`/`l`/`1-4`) clears the navigation stack entirely.
+Tab switching (`h`/`l`/`1` to `5`) clears the navigation stack entirely.
 
 ## Alternatives Considered
 

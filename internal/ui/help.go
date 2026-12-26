@@ -9,7 +9,7 @@ func RenderHelp(width, height int) string {
   gg / G                   first / last item
   ctrl+d / ctrl+u          half page down / up (pgdn / pgup: full page)
   h / l                    previous / next tab
-  1–4                      switch to tab directly
+  1 to 5                   switch to tab directly
 
 Filters:
   /                        text search · esc clear

@@ -125,8 +125,10 @@ func buildWIQL(filter config.Filter, project string, team []string, iterPath str
 	}
 
 	// Assignee
-	if filter.Assignee == "me" {
+	if filter.Assignee == config.AssigneeMe {
 		clauses = append(clauses, "[System.AssignedTo] = @me")
+	} else if filter.Assignee == config.AssigneeNone {
+		clauses = append(clauses, "[System.AssignedTo] = ''")
 	} else if filter.Assignee != "" {
 		clauses = append(clauses,
 			fmt.Sprintf("[System.AssignedTo] = %s", quote(filter.Assignee)))

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,12 +19,31 @@ type tab int
 
 const (
 	tabMyTasks tab = iota
+	tabUnassigned
 	tabTeam
 	tabDone
 	tabViews
 )
 
-var tabNames = [...]string{"1 My Tasks", "2 Team", "3 Done", "4 Views"}
+var tabNames = [...]string{"1 My Tasks", "2 Unassigned", "3 Team", "4 Done", "5 Views"}
+
+// tabKeys identify the tabs in the saved UI state, so that a saved tab still
+// opens the right one after tabs are added or moved. Never change them.
+var tabKeys = [len(tabNames)]string{"my-tasks", "unassigned", "team", "done", "views"}
+
+// numberedTabs are the tabs in the order older versions saved them by number.
+var numberedTabs = [...]tab{tabMyTasks, tabTeam, tabDone, tabViews}
+
+// savedTab returns the tab recorded in st, or My Tasks if it is unknown.
+func savedTab(st cache.UIState) tab {
+	if i := slices.Index(tabKeys[:], st.Tab); i >= 0 {
+		return tab(i)
+	}
+	if n := st.NumberedTab; st.Tab == "" && n >= 0 && n < len(numberedTabs) {
+		return numberedTabs[n]
+	}
+	return tabMyTasks
+}
 
 // defaultScopeDays is how many days of history (by last change) the task tabs
 // load by default (ADR-003). The f date filter widens it when a bucket reaches
@@ -36,9 +56,10 @@ type Model struct {
 	backends []backend.Backend
 
 	// Raw data from backends (unfiltered).
-	myTasks   []model.Task
-	teamTasks []model.Task
-	doneTasks []model.Task
+	myTasks         []model.Task
+	unassignedTasks []model.Task
+	teamTasks       []model.Task
+	doneTasks       []model.Task
 
 	// Views tab: index of the open view (-1 shows the view list) and its tasks.
 	viewIdx   int
@@ -164,10 +185,7 @@ func New(o Options) Model {
 		m.cache = cs
 		m.cacheWrites = &cacheWriter{}
 		m.loadCachedTasks()
-		st := cs.LoadUIState()
-		if st.ActiveTab >= int(tabMyTasks) && st.ActiveTab <= int(tabViews) {
-			m.activeTab = tab(st.ActiveTab)
-		}
+		m.activeTab = savedTab(cs.LoadUIState())
 	} else {
 		log.Printf("cache: %v", err)
 	}
@@ -207,9 +225,10 @@ func (m *Model) loadCachedTasks() {
 		return ct.Tasks
 	}
 	m.myTasks = load("my_tasks")
+	m.unassignedTasks = load("unassigned_tasks")
 	m.teamTasks = load("team_tasks")
 	m.doneTasks = load("done_tasks")
-	if len(m.myTasks)+len(m.teamTasks)+len(m.doneTasks) > 0 {
+	if len(m.myTasks)+len(m.unassignedTasks)+len(m.teamTasks)+len(m.doneTasks) > 0 {
 		m.tasksLoadedAt = cachedAt
 		if days > 0 {
 			m.loadedDays = days
@@ -232,7 +251,12 @@ func (m Model) saveCachedTasks() {
 		return
 	}
 	cs, w, seq := m.cache, m.cacheWrites, m.loadSeq
-	lists := map[string][]model.Task{"my_tasks": m.myTasks, "team_tasks": m.teamTasks, "done_tasks": m.doneTasks}
+	lists := map[string][]model.Task{
+		"my_tasks":         m.myTasks,
+		"unassigned_tasks": m.unassignedTasks,
+		"team_tasks":       m.teamTasks,
+		"done_tasks":       m.doneTasks,
+	}
 	days := m.loadedDays
 	go func() {
 		w.mu.Lock()
@@ -255,7 +279,7 @@ func (m Model) saveState() {
 	if m.cache == nil {
 		return
 	}
-	if err := m.cache.SaveUIState(cache.UIState{ActiveTab: int(m.activeTab)}); err != nil {
+	if err := m.cache.SaveUIState(cache.UIState{Tab: tabKeys[m.activeTab]}); err != nil {
 		log.Printf("cache: saving UI state: %v", err)
 	}
 }

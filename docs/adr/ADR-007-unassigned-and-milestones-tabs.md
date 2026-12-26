@@ -1,8 +1,8 @@
 # ADR-007: Unassigned and Milestones tabs
 
 **Status:** Accepted
-**Date:** 2026-04-29, updated 2026-12-25 (implementation status and labelling of milestone totals, per [#26](https://github.com/alcxyz/canopy/issues/26#issuecomment-6304813097))
-**Implementation:** Pending. As of 2026-12-25 neither tab, the `m` toggle nor `milestone_tags` exists, and the tab bar still has the four tabs of [ADR-003](ADR-003-tui-navigation-and-filtering.md).
+**Date:** 2026-04-29, updated 2026-12-25 (labelling of milestone totals, per [#26](https://github.com/alcxyz/canopy/issues/26#issuecomment-6304813097)) and 2026-12-26 (Unassigned tab built, per [#38](https://github.com/alcxyz/canopy/issues/38))
+**Implementation:** The Unassigned tab is built. The Milestones tab, the `m` toggle and `milestone_tags` are pending, so Views is at position 5 until then.
 **Applies to:** `internal/app/model.go`, `internal/app/update.go`, `internal/app/view.go`, `internal/app/commands.go`
 
 ## Context
@@ -30,7 +30,7 @@ Add two new tabs, shifting the tab bar from four to six entries:
 
 ### Unassigned tab
 
-A new backend query fetches active work items with no assignee, using the same date scope and status filters as Team. In the WIQL builder, the special assignee value `"unassigned"` emits `[System.AssignedTo] = ''`.
+A new backend query fetches active work items with no assignee, using the same date scope and status filters as Team. In the WIQL builder, the special assignee value `"unassigned"` emits `[System.AssignedTo] = ''`. Views can use it too.
 
 ### Milestones tab
 
@@ -63,6 +63,6 @@ milestone_tags:
 ## Consequences
 
 - Tab bar grows from 4 to 6 entries. Number keys 2-4 change meaning. The `RenderTabs` function already supports dynamic wrapping for narrow terminals.
-- One additional API call per refresh cycle (unassigned query). Mitigated by the existing 5-concurrent-request semaphore.
+- One additional query per profile and refresh. Each takes several API calls when it finds items: the query itself, the items in batches and their parent titles. Mitigated by the existing 5-concurrent-request semaphore.
 - Milestones tab reuses existing loaded data (no extra API calls) but computes groups on render. This is O(n) over all tasks and negligible for typical dataset sizes.
-- Milestone mode and active tab are persisted in the cache `UIState`, surviving restarts.
+- Milestone mode and active tab are persisted in the cache `UIState`, surviving restarts. The tab is saved by a fixed key rather than its number, so adding or moving tabs does not change which one reopens. Numbers saved by 0.3.0 and earlier are translated.

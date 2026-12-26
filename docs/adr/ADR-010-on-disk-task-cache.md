@@ -1,7 +1,7 @@
 # ADR-010: On-disk task cache
 
 **Status:** Accepted
-**Date:** 2026-12-25
+**Date:** 2026-12-25, updated 2026-12-26 (unassigned tasks, per [#38](https://github.com/alcxyz/canopy/issues/38))
 **Applies to:** `internal/cache/`, `internal/app/model.go`, `Config.CacheKey`
 
 ## Context
@@ -10,7 +10,7 @@ Loading from Azure Boards takes seconds, so canopy keeps the last loaded tasks o
 
 ## Decision
 
-**Contents.** The cache holds the My Tasks, Team and Done lists, the history window they were loaded with, and the active tab. View results are not cached. Access tokens are never written ([ADR-002](ADR-002-azure-auth-via-az-cli.md)).
+**Contents.** The cache holds the My Tasks, Unassigned, Team and Done lists, the history window they were loaded with, and the active tab. View results are not cached. Access tokens are never written ([ADR-002](ADR-002-azure-auth-via-az-cli.md)).
 
 **Protection.** Files live in `$XDG_CACHE_HOME/canopy` (usually `~/.cache/canopy`). New directories get mode 0700 and written files 0600. They are not encrypted, so anyone who can read the user's files or backups can read them.
 

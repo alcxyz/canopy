@@ -12,13 +12,13 @@ func TestTabsKeepTheirOwnFilters(t *testing.T) {
 	m.teamTasks = []model.Task{{ID: "3", Title: "one", Assignee: "ann"}, {ID: "4", Title: "two", Assignee: "bob"}}
 
 	m, _ = press(t, m, "s", "/", "o", "n", "e", "enter", "F") // type:bug, /one, dates: created
-	m, _ = press(t, m, "2")
+	m, _ = press(t, m, "3")
 	if m.hasFilters() || m.dateField() != "updated" || len(m.currentTasks()) != 2 {
 		t.Fatalf("Team should start unfiltered, got %q dates %s", m.filterIndicator(), m.dateField())
 	}
 	m, _ = press(t, m, "d", "d") // assignee:bob
 
-	m, _ = press(t, m, "h")
+	m, _ = press(t, m, "h", "h")
 	if got := m.filterIndicator(); got != "[/one type:bug]" || m.dateField() != "created" {
 		t.Errorf("My Tasks filters = %q dates %s", got, m.dateField())
 	}
@@ -26,7 +26,7 @@ func TestTabsKeepTheirOwnFilters(t *testing.T) {
 		t.Errorf("My Tasks shows %+v", got)
 	}
 
-	m, _ = press(t, m, "esc", "l")
+	m, _ = press(t, m, "esc", "l", "l")
 	if got := m.filterIndicator(); got != "[assignee:bob]" {
 		t.Errorf("clearing My Tasks changed Team's filters to %q", got)
 	}
@@ -39,13 +39,13 @@ func TestTabsKeepTheirOwnFilters(t *testing.T) {
 func TestTabsKeepTheirOwnHistoryWindow(t *testing.T) {
 	m := newTestModel(&fakeBackend{name: "A"})
 	m.teamTasks = []model.Task{{ID: "3", Assignee: "ann"}}
-	m, _ = press(t, m, "2", "d", "1") // Team filters the default window by assignee
+	m, _ = press(t, m, "3", "d", "1") // Team filters the default window by assignee
 	for range 8 {                     // My Tasks: "last quarter"
 		m, _ = press(t, m, "f")
 	}
 	wide := m.scopeDays
 
-	m, cmd := press(t, m, "2")
+	m, cmd := press(t, m, "3")
 	if m.scopeDays != defaultScopeDays || cmd == nil {
 		t.Errorf("Team should reload its own window, scope = %d", m.scopeDays)
 	}
@@ -60,7 +60,7 @@ func TestTabsKeepTheirOwnHistoryWindow(t *testing.T) {
 
 func TestLeavingViewDiscardsItsFilters(t *testing.T) {
 	m := newTestModel(&fakeBackend{name: "A"})
-	m, _ = press(t, m, "/", "x", "enter", "4", "enter")
+	m, _ = press(t, m, "/", "x", "enter", "5", "enter")
 	if !m.viewOpen() || m.hasFilters() {
 		t.Fatalf("view should open unfiltered, open=%v filters=%q", m.viewOpen(), m.filterIndicator())
 	}
@@ -68,7 +68,7 @@ func TestLeavingViewDiscardsItsFilters(t *testing.T) {
 	if got := m.filterIndicator(); got != "[/x]" {
 		t.Errorf("My Tasks filters = %q, want [/x]", got)
 	}
-	m, _ = press(t, m, "4", "enter")
+	m, _ = press(t, m, "5", "enter")
 	if m.hasFilters() || m.dateField() != "updated" {
 		t.Errorf("reopened view kept filters %q dates %s", m.filterIndicator(), m.dateField())
 	}

@@ -174,3 +174,10 @@ func TestQuote_EscapesSingleQuotes(t *testing.T) {
 		t.Errorf("quote(O'Brien) = %s, want 'O''Brien'", got)
 	}
 }
+
+func TestBuildWIQL_AssigneeUnassigned(t *testing.T) {
+	q := buildWIQL(config.Filter{Assignee: config.AssigneeNone}, "", []string{"alice@example.com"}, "")
+	if want := "WHERE [System.AssignedTo] = '' ORDER BY"; !strings.Contains(q, want) {
+		t.Errorf("want only %q, got: %s", want, q)
+	}
+}

@@ -53,10 +53,17 @@ func (m Model) renderHeader() string {
 	b.WriteString(ui.TitleStyle.Render("canopy"))
 	b.WriteString("\n\n")
 
-	b.WriteString(ui.RenderTabs(tabNames[:], int(m.activeTab), m.width))
+	tabs := ui.RenderTabs(tabNames[:], int(m.activeTab), m.width)
+	b.WriteString(tabs)
 	if indicator := m.filterIndicator(); indicator != "" {
-		b.WriteString("  ")
-		b.WriteString(ui.FilterStyle.Render(oneLine(indicator)))
+		indicator = "  " + ui.FilterStyle.Render(oneLine(indicator))
+		// A cut-off indicator would make filtered tasks look missing, so it
+		// gets its own row when it does not fit beside the tabs.
+		lastRow := tabs[strings.LastIndex(tabs, "\n")+1:]
+		if lipgloss.Width(lastRow+indicator) > m.width {
+			b.WriteString("\n")
+		}
+		b.WriteString(indicator)
 	}
 	b.WriteString("\n")
 

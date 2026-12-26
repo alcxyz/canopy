@@ -55,13 +55,13 @@ func TestGetRejectsOtherConfigKeyAndExpired(t *testing.T) {
 
 func TestUIStateRoundTrip(t *testing.T) {
 	s, _ := New(t.TempDir(), "k")
-	if got := s.LoadUIState(); got.ActiveTab != 0 {
+	if got := s.LoadUIState(); got != (UIState{}) {
 		t.Errorf("default state = %+v", got)
 	}
-	if err := s.SaveUIState(UIState{ActiveTab: 2}); err != nil {
+	if err := s.SaveUIState(UIState{Tab: "team"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.LoadUIState(); got.ActiveTab != 2 {
+	if got := s.LoadUIState(); got.Tab != "team" {
 		t.Errorf("state = %+v", got)
 	}
 }

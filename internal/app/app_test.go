@@ -173,7 +173,7 @@ func TestAllProfilesFailingKeepsData(t *testing.T) {
 }
 
 func TestDateFilterWidensBackendScope(t *testing.T) {
-	filters := make(chan config.Filter, 3)
+	filters := make(chan config.Filter, 10) // room for every query of a load
 	m := newTestModel(&fakeBackend{name: "A", filters: filters})
 
 	// Cycle to "last quarter", which reaches past the default week.

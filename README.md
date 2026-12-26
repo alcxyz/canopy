@@ -17,7 +17,7 @@ A terminal UI for tech leads to track tasks in Azure Boards, with GitHub Issues,
 - **Multi-backend design**: Azure Boards today; GitHub Issues, Jira, and Linear backends are stubbed
 - **Multi-profile**: define profiles per project/org and see their tasks together
 - **Views**: config-driven filter presets for meetings — weekly standup, sprint review, or custom views; open one to see its tasks
-- **My Tasks / Team / Done**: see your own work, your team's work, and completed items
+- **My Tasks / Unassigned / Team / Done**: see your own work, active work nobody has picked up, your team's work, and completed items
 - **Task drill-down**: navigate into tasks to see subtasks, with breadcrumb trail and sibling navigation
 - **Detail overlay**: inline task detail view with dates, tags, state, and URL
 - **Create work items**: inline form for creating tasks, features, bugs, and user stories with full field support; with several profiles, you choose which one to create in
@@ -112,7 +112,7 @@ Views support these filter fields:
 | `types` | `feature`, `bug`, `user-story`, `task`, `epic` | `[feature, bug]` |
 | `status` | `todo`, `in-progress`, `in-review`, `done`, `closed` | `[done, in-progress]` |
 | `sprint` | `current`, `previous`, a sprint name, or a full iteration path | `current` |
-| `assignee` | `me`, or a name/email | `me` |
+| `assignee` | `me`, `unassigned`, or a name/email | `me` |
 | `labels` | tag names | `[frontend, priority-high]` |
 
 ### Files
@@ -133,7 +133,7 @@ Views support these filter fields:
 | `h` / `l` | Previous / next tab |
 | `gg` / `G` | First / last item |
 | `ctrl+d` / `ctrl+u` | Half page down / up (`pgdn` / `pgup`: full page) |
-| `1`–`4` | Switch to tab directly |
+| `1` to `5` | Switch to tab directly |
 | `enter` | Navigate into task (show subtasks) / open view |
 | `backspace` / `esc` | Navigate back / leave view (`esc` clears filters first) |
 | `[` / `]` | Previous / next sibling task (when navigated in) |

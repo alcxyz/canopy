@@ -92,7 +92,11 @@ func (s *Store) Set(key string, data any) error {
 
 // UIState holds persisted UI preferences.
 type UIState struct {
-	ActiveTab int `json:"active_tab"`
+	Tab string `json:"tab"` // key of the active tab
+
+	// NumberedTab is the active tab as saved by versions up to 0.3.0, before
+	// tabs had keys. It is only read.
+	NumberedTab int `json:"active_tab,omitempty"`
 }
 
 // uiStateKey is the cache key used for UIState entries.

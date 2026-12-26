@@ -27,13 +27,19 @@ const (
 	BackendLinear      BackendType = "linear"
 )
 
+// Special values of Filter.Assignee.
+const (
+	AssigneeMe   = "me"         // the signed-in user
+	AssigneeNone = "unassigned" // items without an assignee
+)
+
 // Filter defines criteria for selecting tasks in a view.
 type Filter struct {
 	UpdatedSince string   `yaml:"updated_since"` // relative: "last_week", "last_month", etc.
 	Types        []string `yaml:"types"`         // feature, bug, user-story, task, etc.
 	Status       []string `yaml:"status"`        // done, in-progress, in-review, todo, etc.
 	Sprint       string   `yaml:"sprint"`        // "current", "previous", a sprint name, or a full iteration path
-	Assignee     string   `yaml:"assignee"`      // "me", or a team member name/email
+	Assignee     string   `yaml:"assignee"`      // "me", "unassigned", or a team member name/email
 	Labels       []string `yaml:"labels"`
 }
 

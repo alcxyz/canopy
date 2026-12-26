@@ -48,7 +48,7 @@ Usage:
   canopy -h, --help         show this help
 
 Navigation:
-  1-4         switch tabs (My Tasks, Team, Done, Views)
+  1-5         switch tabs (My Tasks, Unassigned, Team, Done, Views)
   h/l         previous/next tab
   j/k         move cursor down/up
   enter       show subtasks · open view

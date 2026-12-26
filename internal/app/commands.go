@@ -33,11 +33,13 @@ type profileFailure struct {
 type tasksLoadedMsg struct {
 	seq       int
 	days      int // history window the load covered
-	myTasks   []model.Task
-	teamTasks []model.Task
-	doneTasks []model.Task
 	failures  []profileFailure
 	truncated bool // some results hit a backend's size cap
+
+	myTasks         []model.Task
+	unassignedTasks []model.Task
+	teamTasks       []model.Task
+	doneTasks       []model.Task
 }
 
 type viewLoadedMsg struct {
@@ -114,14 +116,15 @@ func (m *Model) newLoadContext(current *context.CancelFunc) (context.Context, co
 	return ctx, cancel
 }
 
-// loadTasks fetches my, team and done tasks changed in the last days days.
+// loadTasks fetches my, unassigned, team and done tasks changed in the last days days.
 func loadTasks(ctx context.Context, cancel context.CancelFunc, backends []backend.Backend, seq, days int) tea.Cmd {
 	return func() tea.Msg {
 		defer cancel()
 
 		since := fmt.Sprintf("last_%d_days", days)
 		results := fetchAll(ctx, backends, []config.Filter{
-			{Assignee: "me", Status: activeTaskStates, UpdatedSince: since},
+			{Assignee: config.AssigneeMe, Status: activeTaskStates, UpdatedSince: since},
+			{Assignee: config.AssigneeNone, Status: activeTaskStates, UpdatedSince: since},
 			{Status: activeTaskStates, UpdatedSince: since},
 			{Status: doneTaskStates, UpdatedSince: since},
 		})
@@ -134,8 +137,9 @@ func loadTasks(ctx context.Context, cancel context.CancelFunc, backends []backen
 			}
 			msg.truncated = msg.truncated || r.truncated
 			msg.myTasks = append(msg.myTasks, r.lists[0]...)
-			msg.teamTasks = append(msg.teamTasks, r.lists[1]...)
-			msg.doneTasks = append(msg.doneTasks, r.lists[2]...)
+			msg.unassignedTasks = append(msg.unassignedTasks, r.lists[1]...)
+			msg.teamTasks = append(msg.teamTasks, r.lists[2]...)
+			msg.doneTasks = append(msg.doneTasks, r.lists[3]...)
 		}
 		return msg
 	}
